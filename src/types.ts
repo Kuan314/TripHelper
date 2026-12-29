@@ -1,0 +1,27 @@
+export interface Base { id: string; updatedAt: number; deletedAt?: number }
+export interface Trip extends Base {
+  name: string; start: string; end: string; home: string; currencies: string[]
+  budget: number; dailyCap: number; shoppingBudget: number
+}
+interface Scoped extends Base { tripId: string }
+export interface Traveller extends Scoped { name: string }
+export interface Day extends Scoped { date: string; title: string; transit: string; weather: string; rainPlan: string }
+export interface Stop extends Scoped { dayId: string; order: number; time: string; title: string; place: string; bookingId: string }
+export interface BuyItem extends Scoped {
+  name: string; price: number; currency: string; qty: number; store: string; url: string
+  taxFree: boolean; bought: boolean; needsReceipt: boolean; hasReceipt: boolean; expenseId: string
+}
+export interface Expense extends Scoped {
+  title: string; date: string; amount: number; currency: string; homeAmount: number
+  paidBy: string; shares: Record<string, number> // traveller id -> home currency
+}
+export interface Booking extends Scoped { title: string; code: string; note: string; hasImage: boolean }
+export interface PackItem extends Scoped { category: string; name: string; packed: boolean }
+export interface Data {
+  version: 1
+  trips: Trip[]; travellers: Traveller[]; days: Day[]; stops: Stop[]
+  buys: BuyItem[]; expenses: Expense[]; bookings: Booking[]; packing: PackItem[]
+}
+export type Coll = Exclude<keyof Data, 'version'>
+export const COLLS: Coll[] = ['trips', 'travellers', 'days', 'stops', 'buys', 'expenses', 'bookings', 'packing']
+export interface Rates { base: string; values: Record<string, number>; fetchedAt: number }

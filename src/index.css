@@ -1,0 +1,14 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  body { @apply bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100 antialiased; }
+}
+@layer components {
+  .card { @apply rounded-2xl border border-stone-200 bg-white p-4 shadow-sm dark:border-stone-800 dark:bg-stone-900; }
+  .btn { @apply min-h-10 rounded-xl border border-stone-300 px-3 py-1.5 text-sm font-medium dark:border-stone-700 disabled:opacity-50; }
+  .btn-primary { @apply border-rose-700 bg-rose-700 text-white dark:border-rose-600 dark:bg-rose-600; }
+  .field { @apply w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 py-2 text-base text-stone-900 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100; }
+  .muted { @apply text-sm text-stone-500 dark:text-stone-400; }
+  .chip { @apply rounded-full border border-stone-300 px-3 py-1 text-sm whitespace-nowrap dark:border-stone-700; }
+}

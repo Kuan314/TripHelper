@@ -1,17 +1,33 @@
 import { useState } from 'react'
+import { EditIcon, MapPinIcon, PlusIcon, TicketIcon } from '../icons'
 import { useApp } from '../store'
-import type { Stop } from '../types'
-import { BookingPreview, Meter, onForm } from '../ui'
+import type { Day, Stop } from '../types'
+import { ActionMenu, BookingPreview, Meter, PageHeader, Sheet, onForm } from '../ui'
 import { fmtDate, mapsUrl } from '../utils'
 
 export default function Itinerary({ dayId, setDayId }: { dayId: string; setDayId: (id: string) => void }) {
   const { trip, of, save, remove, fmtHome } = useApp()
   const [drag, setDrag] = useState('')
   const [preview, setPreview] = useState('')
+  const [editingDay, setEditingDay] = useState(false)
+  const [addingStop, setAddingStop] = useState(false)
+  const [editingStop, setEditingStop] = useState<Stop | null>(null)
+  const [movingStop, setMovingStop] = useState<Stop | null>(null)
+
   const days = of('days').sort((a, b) => a.date.localeCompare(b.date))
-  const day = days.find((d) => d.id === dayId) ?? days[0]
-  if (!day) return <p className="card">This trip has no days.</p>
+  const dayIndex = Math.max(0, days.findIndex((d) => d.id === dayId))
+  const day = days[dayIndex]
+  if (!day) {
+    return (
+      <div className="grid gap-3">
+        <PageHeader title="Plan" />
+        <p className="card muted">This trip has no days.</p>
+      </div>
+    )
+  }
+
   const stops = of('stops').filter((s) => s.dayId === day.id).sort((a, b) => a.order - b.order)
+  const bookings = of('bookings')
   const spent = of('expenses').filter((e) => e.date === day.date).reduce((n, e) => n + e.homeAmount, 0)
 
   function move(id: string, to: number) {
@@ -21,55 +37,361 @@ export default function Itinerary({ dayId, setDayId }: { dayId: string; setDayId
     next.splice(to, 0, ...next.splice(from, 1))
     save('stops', ...next.map((s, order) => ({ id: s.id, order })))
   }
+
   const nextOrder = (d: string) => Math.max(-1, ...of('stops').filter((s) => s.dayId === d).map((s) => s.order)) + 1
-  const notes = [['title', 'Day title'], ['transit', 'Transit / pass notes'], ['weather', 'Weather note'], ['rainPlan', 'Rainy-day backup']] as const
+
+  const dayNotes = [
+    { label: 'Transit', value: day.transit },
+    { label: 'Weather', value: day.weather },
+    { label: 'Rain backup', value: day.rainPlan },
+  ].filter((n) => n.value.trim())
+
   return (
     <div className="grid gap-3">
-      <div className="flex gap-2 overflow-x-auto">
+      <PageHeader
+        title="Plan"
+        action={
+          <button type="button" className="btn btn-primary" onClick={() => setAddingStop(true)}>
+            <PlusIcon /> Add stop
+          </button>
+        }
+      />
+
+      <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
         {days.map((d, i) => (
-          <button key={d.id} className={`btn whitespace-nowrap ${d.id === day.id ? 'btn-primary' : ''}`} onClick={() => setDayId(d.id)}>Day {i + 1} · {fmtDate(d.date)}</button>
+          <button
+            key={d.id}
+            type="button"
+            onClick={() => setDayId(d.id)}
+            className={`chip ${d.id === day.id ? 'chip-active' : ''}`}
+          >
+            Day {i + 1} · {fmtDate(d.date)}
+          </button>
         ))}
       </div>
-      <div className="card grid gap-2">
-        {notes.map(([k, label]) => (
-          <label key={k} className="muted">{label}
-            <input key={day.id + day[k]} className="field" defaultValue={day[k]} onBlur={(e) => e.target.value !== day[k] && save('days', { id: day.id, [k]: e.target.value })} />
-          </label>
-        ))}
+
+      <div className="card grid gap-2.5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="muted text-xs font-medium uppercase tracking-wide">
+              Day {dayIndex + 1} · {fmtDate(day.date)}
+            </p>
+            <h2 className="text-base font-semibold">{day.title || `Day ${dayIndex + 1}`}</h2>
+          </div>
+          <button
+            type="button"
+            className="btn shrink-0"
+            aria-label="Edit day notes"
+            onClick={() => setEditingDay(true)}
+          >
+            <EditIcon /> Edit
+          </button>
+        </div>
+
+        {dayNotes.length > 0 ? (
+          <dl className="grid gap-1.5 text-sm">
+            {dayNotes.map((n) => (
+              <div key={n.label} className="grid gap-0.5">
+                <dt className="text-xs font-medium text-stone-500 dark:text-stone-400">{n.label}</dt>
+                <dd className="text-stone-800 dark:text-stone-200">{n.value}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <p className="muted text-xs">No transit, weather, or rain notes yet.</p>
+        )}
+
         <Meter label="Spent today" value={spent} max={trip!.dailyCap} text={`${fmtHome(spent)} / ${fmtHome(trip!.dailyCap)}`} />
       </div>
-      {stops.map((s: Stop, i) => (
-        <div key={s.id} className="card" draggable onDragStart={(e) => { e.dataTransfer.setData('text/plain', s.id); setDrag(s.id) }}
-          onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); move(drag, i) }}>
-          <p className="font-semibold">{s.time} {s.title}</p>
-          <p className="muted">{s.place}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <button className="btn" aria-label="Move up" disabled={i === 0} onClick={() => move(s.id, i - 1)}>↑</button>
-            <button className="btn" aria-label="Move down" disabled={i === stops.length - 1} onClick={() => move(s.id, i + 1)}>↓</button>
-            <a className="btn" href={mapsUrl(s.place || s.title)} target="_blank" rel="noreferrer">Maps</a>
-            {s.bookingId && of('bookings').some((b) => b.id === s.bookingId) && <button className="btn" onClick={() => setPreview(s.bookingId)}>Booking / QR</button>}
-            <select aria-label="Move to day" className="btn bg-transparent" value={day.id} onChange={(e) => save('stops', { id: s.id, dayId: e.target.value, order: nextOrder(e.target.value) })}>
-              {days.map((d, n) => <option key={d.id} value={d.id}>Day {n + 1}</option>)}
-            </select>
-            <button className="btn" onClick={() => confirm(`Delete “${s.title}”?`) && remove('stops', s.id)}>Delete</button>
-          </div>
+
+      {stops.length === 0 ? (
+        <div className="card py-6 text-center">
+          <p className="muted">No stops planned for Day {dayIndex + 1}.</p>
+          <button type="button" className="btn btn-primary mt-3" onClick={() => setAddingStop(true)}>
+            <PlusIcon /> Add first stop
+          </button>
         </div>
-      ))}
-      <form className="card grid gap-2" onSubmit={(e) => {
-        const form = e.currentTarget
-        onForm((v) => { save('stops', { tripId: trip!.id, dayId: day.id, order: nextOrder(day.id), time: v.time, title: v.title, place: v.place, bookingId: v.bookingId }); form.reset() })(e)
-      }}>
-        <p className="font-semibold">Add stop</p>
-        <input className="field" type="time" name="time" aria-label="Time" />
-        <input className="field" name="title" placeholder="What" required />
-        <input className="field" name="place" placeholder="Place (for Maps)" />
-        <select className="field" name="bookingId" aria-label="Linked booking">
-          <option value="">No linked booking</option>
-          {of('bookings').map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}
-        </select>
-        <button className="btn btn-primary">Add</button>
-      </form>
+      ) : (
+        <div className="card !p-0">
+          <ol className="divide-y divide-stone-200 dark:divide-stone-800">
+            {stops.map((s, i) => {
+              const hasBooking = Boolean(s.bookingId && bookings.some((b) => b.id === s.bookingId))
+              return (
+                <li
+                  key={s.id}
+                  draggable
+                  onDragStart={(e) => { e.dataTransfer.setData('text/plain', s.id); setDrag(s.id) }}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => { e.preventDefault(); move(drag, i) }}
+                  className="relative flex gap-3 px-4 py-3"
+                >
+                  <div className="flex w-12 shrink-0 flex-col items-center pt-0.5">
+                    <span className="font-mono text-xs font-semibold text-stone-600 dark:text-stone-400">
+                      {s.time || '—'}
+                    </span>
+                    <span className="mt-1.5 h-2.5 w-2.5 rounded-full bg-rose-600 ring-4 ring-rose-100 dark:bg-rose-500 dark:ring-rose-950" aria-hidden="true" />
+                    {i < stops.length - 1 && (
+                      <span className="mt-1 w-0.5 flex-1 bg-stone-200 dark:bg-stone-800" aria-hidden="true" />
+                    )}
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setEditingStop(s)}
+                        className="min-w-0 flex-1 text-left"
+                      >
+                        <p className="font-semibold text-stone-900 dark:text-stone-100">{s.title}</p>
+                        {s.place && <p className="muted text-xs">{s.place}</p>}
+                      </button>
+                      <ActionMenu
+                        label={`More actions for ${s.title}`}
+                        title={s.title}
+                        items={[
+                          { label: 'Edit stop', onClick: () => setEditingStop(s) },
+                          { label: 'Move up', disabled: i === 0, onClick: () => move(s.id, i - 1) },
+                          { label: 'Move down', disabled: i === stops.length - 1, onClick: () => move(s.id, i + 1) },
+                          days.length > 1 && { label: 'Move to another day…', onClick: () => setMovingStop(s) },
+                          {
+                            label: 'Delete stop',
+                            danger: true,
+                            onClick: () => {
+                              if (confirm(`Delete “${s.title}”?`)) remove('stops', s.id)
+                            },
+                          },
+                        ]}
+                      />
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <a
+                        className="btn min-h-9 px-2.5 py-1 text-xs"
+                        href={mapsUrl(s.place || s.title)}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <MapPinIcon className="h-3.5 w-3.5" /> Maps
+                      </a>
+                      {hasBooking && (
+                        <button
+                          type="button"
+                          className="btn min-h-9 px-2.5 py-1 text-xs"
+                          onClick={() => setPreview(s.bookingId)}
+                        >
+                          <TicketIcon className="h-3.5 w-3.5" /> Booking
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
+        </div>
+      )}
+
+      {editingDay && (
+        <EditDaySheet
+          day={day}
+          dayNumber={dayIndex + 1}
+          onClose={() => setEditingDay(false)}
+          onSave={(patch) => {
+            save('days', { id: day.id, ...patch })
+            setEditingDay(false)
+          }}
+        />
+      )}
+
+      {addingStop && (
+        <StopSheet
+          title={`Add stop · Day ${dayIndex + 1}`}
+          submitLabel="Add stop"
+          bookings={bookings}
+          onClose={() => setAddingStop(false)}
+          onSave={(v) => {
+            save('stops', {
+              tripId: trip!.id,
+              dayId: day.id,
+              order: nextOrder(day.id),
+              time: v.time,
+              title: v.title,
+              place: v.place,
+              bookingId: v.bookingId,
+            })
+            setAddingStop(false)
+          }}
+        />
+      )}
+
+      {editingStop && (
+        <StopSheet
+          title="Edit stop"
+          submitLabel="Save changes"
+          initial={editingStop}
+          bookings={bookings}
+          onClose={() => setEditingStop(null)}
+          onSave={(v) => {
+            save('stops', {
+              id: editingStop.id,
+              time: v.time,
+              title: v.title,
+              place: v.place,
+              bookingId: v.bookingId,
+            })
+            setEditingStop(null)
+          }}
+        />
+      )}
+
+      {movingStop && (
+        <Sheet title={`Move “${movingStop.title}”`} onClose={() => setMovingStop(null)}>
+          <div className="grid gap-1.5">
+            {days.map((d, n) => (
+              <button
+                key={d.id}
+                type="button"
+                disabled={d.id === day.id}
+                className="flex min-h-11 w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-medium hover:bg-stone-100 disabled:opacity-40 dark:hover:bg-stone-800"
+                onClick={() => {
+                  save('stops', { id: movingStop.id, dayId: d.id, order: nextOrder(d.id) })
+                  setMovingStop(null)
+                }}
+              >
+                <span>Day {n + 1} · {fmtDate(d.date)}</span>
+                <span className="muted truncate pl-2 text-xs">{d.title}</span>
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
+
       {preview && <BookingPreview id={preview} onClose={() => setPreview('')} />}
     </div>
+  )
+}
+
+function EditDaySheet({
+  day,
+  dayNumber,
+  onClose,
+  onSave,
+}: {
+  day: Day
+  dayNumber: number
+  onClose: () => void
+  onSave: (patch: Pick<Day, 'title' | 'transit' | 'weather' | 'rainPlan'>) => void
+}) {
+  return (
+    <Sheet
+      title={`Edit Day ${dayNumber}`}
+      onClose={onClose}
+      footer={
+        <button type="submit" form="edit-day-form" className="btn btn-primary w-full">
+          Save day
+        </button>
+      }
+    >
+      <form
+        id="edit-day-form"
+        className="grid gap-3"
+        onSubmit={onForm((v) =>
+          onSave({
+            title: v.title ?? '',
+            transit: v.transit ?? '',
+            weather: v.weather ?? '',
+            rainPlan: v.rainPlan ?? '',
+          }),
+        )}
+      >
+        <label className="grid gap-1 text-sm font-medium">
+          Day title
+          <input className="field" name="title" defaultValue={day.title} placeholder={`Day ${dayNumber}`} />
+        </label>
+        <label className="grid gap-1 text-sm font-medium">
+          Transit / pass notes
+          <textarea className="field min-h-20" name="transit" defaultValue={day.transit} placeholder="e.g. Suica card, JR Pass" />
+        </label>
+        <label className="grid gap-1 text-sm font-medium">
+          Weather note
+          <input className="field" name="weather" defaultValue={day.weather} placeholder="e.g. Cool evening, bring jacket" />
+        </label>
+        <label className="grid gap-1 text-sm font-medium">
+          Rainy-day backup
+          <textarea className="field min-h-20" name="rainPlan" defaultValue={day.rainPlan} placeholder="Indoor alternative" />
+        </label>
+      </form>
+    </Sheet>
+  )
+}
+
+function StopSheet({
+  title,
+  submitLabel,
+  initial,
+  bookings,
+  onClose,
+  onSave,
+}: {
+  title: string
+  submitLabel: string
+  initial?: Stop
+  bookings: { id: string; title: string }[]
+  onClose: () => void
+  onSave: (v: { time: string; title: string; place: string; bookingId: string }) => void
+}) {
+  const hasDetails = Boolean(initial?.place || initial?.bookingId)
+  return (
+    <Sheet
+      title={title}
+      onClose={onClose}
+      footer={
+        <button type="submit" form="stop-form" className="btn btn-primary w-full">
+          {submitLabel}
+        </button>
+      }
+    >
+      <form
+        id="stop-form"
+        className="grid gap-3"
+        onSubmit={onForm((v) =>
+          onSave({
+            time: v.time ?? '',
+            title: v.title ?? '',
+            place: v.place ?? '',
+            bookingId: v.bookingId ?? '',
+          }),
+        )}
+      >
+        <label className="grid gap-1 text-sm font-medium">
+          What
+          <input className="field" name="title" defaultValue={initial?.title ?? ''} placeholder="e.g. Senso-ji Temple" required />
+        </label>
+        <label className="grid gap-1 text-sm font-medium">
+          Time
+          <input className="field" type="time" name="time" defaultValue={initial?.time ?? ''} />
+        </label>
+        <details open={hasDetails} className="rounded-xl border border-stone-200 p-3 dark:border-stone-800">
+          <summary className="cursor-pointer text-sm font-medium text-stone-700 dark:text-stone-300">
+            More details
+          </summary>
+          <div className="mt-3 grid gap-3">
+            <label className="grid gap-1 text-sm font-medium">
+              Place (for Maps)
+              <input className="field" name="place" defaultValue={initial?.place ?? ''} placeholder="Address or landmark" />
+            </label>
+            <label className="grid gap-1 text-sm font-medium">
+              Linked booking
+              <select className="field" name="bookingId" defaultValue={initial?.bookingId ?? ''}>
+                <option value="">No linked booking</option>
+                {bookings.map((b) => (
+                  <option key={b.id} value={b.id}>{b.title}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </details>
+      </form>
+    </Sheet>
   )
 }

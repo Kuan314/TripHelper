@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { RefreshIcon } from '../icons'
 import { useApp } from '../store'
+import { PageHeader } from '../ui'
 import { CURRENCIES } from '../utils'
 import { displayExpression, evaluate, formatCalc, hasBinaryOperator, pressCalc, type CalcState } from '../calculator'
 import { currencyFlag, currencyList, formatAmount, fxConvert, switchInput } from '../fx'
@@ -14,7 +16,7 @@ const LABELS: Record<string, string> = {
   C: 'Clear', '+': 'Add', '−': 'Subtract', '×': 'Multiply', '÷': 'Divide', '=': 'Equals', '⌫': 'Delete last character', '.': 'Decimal point',
 }
 
-export default function Currency() {
+export default function Currency({ embedded = false }: { embedded?: boolean }) {
   const { trip, save, rates, refreshRates, rateError, home } = useApp()
   const list = currencyList(home, trip!.currencies)
   const [cur, setCur] = useState(trip!.currencies[0] ?? home)
@@ -57,19 +59,27 @@ export default function Currency() {
 
   return (
     <div className="grid gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-lg font-semibold">Currency</h1>
-        <div className="flex items-center gap-2">
-          {status && <span className="text-xs text-stone-500 dark:text-stone-400" title={rateError || updated?.toLocaleString()} aria-live="polite">{status}</span>}
-          <button type="button" className="btn flex items-center gap-1.5" aria-label="Refresh rates" title={rateError || (updated ? 'Rates updated ' + updated.toLocaleString() : 'Refresh rates')}
-            disabled={refreshing} onClick={refresh}>
-            <svg aria-hidden="true" viewBox="0 0 24 24" className={'h-4 w-4' + (refreshing ? ' animate-spin' : '')} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M21 12a9 9 0 1 1-2.64-6.36" /><path d="M21 3v6h-6" />
-            </svg>
-            Refresh
-          </button>
-        </div>
-      </div>
+      {!embedded && (
+        <PageHeader
+          title="Currency"
+          action={
+            <div className="flex items-center gap-2">
+              {status && <span className="text-xs text-stone-500 dark:text-stone-400" title={rateError || updated?.toLocaleString()} aria-live="polite">{status}</span>}
+              <button
+                type="button"
+                className="btn"
+                aria-label="Refresh rates"
+                title={rateError || (updated ? 'Rates updated ' + updated.toLocaleString() : 'Refresh rates')}
+                disabled={refreshing}
+                onClick={refresh}
+              >
+                <RefreshIcon className={refreshing ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
+                Refresh
+              </button>
+            </div>
+          }
+        />
+      )}
 
       <div className="card divide-y divide-stone-200 !p-0 dark:divide-stone-800" aria-label="Currencies" aria-live="polite">
         {list.map((c) => {
@@ -77,9 +87,15 @@ export default function Currency() {
           const value = fxConvert(amount, active, c, home, rates)
           const canSelect = selected || switchInput(calc, active, c, home, rates) !== null
           return (
-            <div key={c} className={'flex items-center rounded-2xl ' + (selected ? 'bg-rose-50 ring-2 ring-inset ring-rose-600 dark:bg-rose-950/40 dark:ring-rose-500' : '')}>
-              <button type="button" aria-pressed={selected} aria-label={'Enter amount in ' + c} disabled={!canSelect}
-                className="flex min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left disabled:opacity-60" onClick={() => select(c)}>
+            <div key={c} className={'flex items-center first:rounded-t-2xl last:rounded-b-2xl ' + (selected ? 'bg-rose-50 ring-2 ring-inset ring-rose-600 dark:bg-rose-950/40 dark:ring-rose-500' : '')}>
+              <button
+                type="button"
+                aria-pressed={selected}
+                aria-label={'Enter amount in ' + c}
+                disabled={!canSelect}
+                className="flex min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left disabled:opacity-60"
+                onClick={() => select(c)}
+              >
                 <span aria-hidden="true" className="shrink-0 text-2xl leading-none">{currencyFlag(c)}</span>
                 <span className="shrink-0 font-semibold">{c}</span>
                 <span className="min-w-0 flex-1 text-right [overflow-wrap:anywhere]">
@@ -93,9 +109,18 @@ export default function Currency() {
                   )}
                 </span>
               </button>
-              {c !== home
-                ? <button type="button" aria-label={'Remove ' + c} className="mr-1 flex h-10 w-9 shrink-0 items-center justify-center rounded-lg text-lg text-stone-400 hover:text-rose-600" onClick={() => removeCurrency(c)}>×</button>
-                : <span aria-hidden="true" className="mr-1 w-9 shrink-0" />}
+              {c !== home ? (
+                <button
+                  type="button"
+                  aria-label={'Remove ' + c}
+                  className="mr-1 flex h-10 w-9 shrink-0 items-center justify-center rounded-lg text-lg text-stone-400 hover:text-rose-600"
+                  onClick={() => removeCurrency(c)}
+                >
+                  ×
+                </button>
+              ) : (
+                <span aria-hidden="true" className="mr-1 w-9 shrink-0" />
+              )}
             </div>
           )
         })}
@@ -103,10 +128,15 @@ export default function Currency() {
       {!result.ok && <p role="alert" className="text-center text-sm font-semibold text-red-600 dark:text-red-400">{result.error}</p>}
 
       {available.length > 0 && (
-        <select aria-label="Add currency" className="field" value="" onChange={(e) => {
-          const c = e.target.value
-          if (c && !list.includes(c)) save('trips', { id: trip!.id, currencies: [...trip!.currencies, c] })
-        }}>
+        <select
+          aria-label="Add currency"
+          className="field"
+          value=""
+          onChange={(e) => {
+            const c = e.target.value
+            if (c && !list.includes(c)) save('trips', { id: trip!.id, currencies: [...trip!.currencies, c] })
+          }}
+        >
           <option value="">+ Add currency</option>
           {available.map((c) => <option key={c} value={c}>{currencyFlag(c)} {c}</option>)}
         </select>
@@ -114,9 +144,15 @@ export default function Currency() {
 
       <div className="grid grid-cols-4 gap-2" role="group" aria-label="Calculator keypad">
         {KEYS.map((k) => (
-          <button key={k} type="button" aria-label={LABELS[k] ?? k}
+          <button
+            key={k}
+            type="button"
+            aria-label={LABELS[k] ?? k}
             className={'btn min-h-12 px-1 py-2 text-xl active:scale-95 ' + (['+', '−', '×', '÷'].includes(k) ? 'bg-stone-100 font-semibold text-rose-700 dark:bg-stone-800 dark:text-rose-400' : '')}
-            onClick={() => press(k)}>{k}</button>
+            onClick={() => press(k)}
+          >
+            {k}
+          </button>
         ))}
         <button type="button" aria-label={LABELS.C} className="btn col-span-2 min-h-12 px-1 py-2 text-xl active:scale-95" onClick={() => press('C')}>C</button>
         <button type="button" aria-label={LABELS['=']} className="btn btn-primary col-span-2 min-h-12 px-1 py-2 text-xl active:scale-95" onClick={() => press('=')}>=</button>

@@ -1,76 +1,345 @@
 import { useState } from 'react'
+import { CopyIcon, PlusIcon } from '../icons'
 import { deleteImage, putImage } from '../imageStore'
 import { useApp } from '../store'
-import { BookingPreview, onForm } from '../ui'
+import type { Booking } from '../types'
+import { ActionMenu, BookingPreview, Meter, PageHeader, SegmentedControl, Sheet, onForm } from '../ui'
 import { uid } from '../utils'
 
-export default function VaultPacking() {
+export type ListsSubTab = 'Bookings' | 'Packing'
+
+export default function VaultPacking({
+  subTab,
+  setSubTab,
+}: {
+  subTab: ListsSubTab
+  setSubTab: (t: ListsSubTab) => void
+}) {
   const { trip, of, save, remove } = useApp()
-  const [tab, setTab] = useState<'Vault' | 'Packing'>('Vault')
   const [preview, setPreview] = useState('')
+  const [copiedId, setCopiedId] = useState('')
+  const [addBookingOpen, setAddBookingOpen] = useState(false)
+  const [editingBooking, setEditingBooking] = useState<Booking | null>(null)
+  const [addPackingOpen, setAddPackingOpen] = useState(false)
+
+  const bookings = of('bookings')
   const packing = of('packing')
   const categories = [...new Set(packing.map((p) => p.category))].sort()
+  const packedCount = packing.filter((p) => p.packed).length
+
+  function copyCode(b: Booking) {
+    if (!b.code) return
+    void navigator.clipboard.writeText(b.code)
+    setCopiedId(b.id)
+    setTimeout(() => setCopiedId((cur) => (cur === b.id ? '' : cur)), 1500)
+  }
+
   return (
     <div className="grid gap-3">
-      <div className="grid grid-cols-2 gap-2">
-        {(['Vault', 'Packing'] as const).map((t) => <button key={t} className={`btn ${tab === t ? 'btn-primary' : ''}`} onClick={() => setTab(t)}>{t}</button>)}
-      </div>
-      {tab === 'Vault' ? (
-        <>
-          {of('bookings').map((b) => (
-            <div key={b.id} className="card">
-              <p className="font-semibold">{b.title}</p>
-              <p className="font-mono">{b.code}</p>
-              <div className="mt-2 flex gap-2">
-                <button className="btn" onClick={() => navigator.clipboard.writeText(b.code)}>Copy</button>
-                <button className="btn" onClick={() => setPreview(b.id)}>View</button>
-                <button className="btn" onClick={() => { if (confirm(`Delete “${b.title}”?`)) { remove('bookings', b.id); void deleteImage(b.id) } }}>Delete</button>
+      <PageHeader
+        title="Lists"
+        action={
+          subTab === 'Bookings' ? (
+            <button type="button" className="btn btn-primary" onClick={() => setAddBookingOpen(true)}>
+              <PlusIcon /> Add booking
+            </button>
+          ) : (
+            <button type="button" className="btn btn-primary" onClick={() => setAddPackingOpen(true)}>
+              <PlusIcon /> Add item
+            </button>
+          )
+        }
+      />
+
+      <SegmentedControl
+        label="Lists sections"
+        value={subTab}
+        onChange={setSubTab}
+        options={[
+          { value: 'Bookings', label: 'Bookings' },
+          { value: 'Packing', label: 'Packing' },
+        ]}
+      />
+
+      {subTab === 'Bookings' ? (
+        bookings.length === 0 ? (
+          <div className="card py-6 text-center">
+            <p className="muted">No bookings saved yet.</p>
+            <button type="button" className="btn btn-primary mt-3" onClick={() => setAddBookingOpen(true)}>
+              <PlusIcon /> Add first booking
+            </button>
+          </div>
+        ) : (
+          <div className="card !p-0 divide-y divide-stone-200 dark:divide-stone-800">
+            {bookings.map((b) => (
+              <div key={b.id} className="flex items-center gap-2 px-4 py-3">
+                <button
+                  type="button"
+                  onClick={() => setPreview(b.id)}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <p className="truncate font-semibold">{b.title}</p>
+                  <p className="muted truncate font-mono text-xs">{b.code || 'No confirmation code'}</p>
+                </button>
+                {b.code && (
+                  <button
+                    type="button"
+                    className="btn min-h-9 shrink-0 px-2.5 text-xs"
+                    aria-label={`Copy code for ${b.title}`}
+                    onClick={() => copyCode(b)}
+                  >
+                    <CopyIcon className="h-3.5 w-3.5" />
+                    {copiedId === b.id ? 'Copied' : 'Copy'}
+                  </button>
+                )}
+                <ActionMenu
+                  label={`More actions for ${b.title}`}
+                  title={b.title}
+                  items={[
+                    { label: 'View details & QR', onClick: () => setPreview(b.id) },
+                    { label: 'Edit booking', onClick: () => setEditingBooking(b) },
+                    {
+                      label: 'Delete booking',
+                      danger: true,
+                      onClick: () => {
+                        if (confirm(`Delete “${b.title}”?`)) {
+                          remove('bookings', b.id)
+                          void deleteImage(b.id)
+                        }
+                      },
+                    },
+                  ]}
+                />
               </div>
-            </div>
-          ))}
-          <form className="card grid gap-2" onSubmit={async (e) => {
-            e.preventDefault()
-            const form = e.currentTarget
-            const f = new FormData(form)
-            const file = f.get('image') as File
-            const id = uid()
-            try { if (file.size) await putImage(id, file) } catch { return alert('Could not save the image on this device.') }
-            save('bookings', { id, tripId: trip!.id, title: String(f.get('title')), code: String(f.get('code')), note: String(f.get('note')), hasImage: file.size > 0 })
-            form.reset()
-          }}>
-            <p className="font-semibold">Add booking</p>
-            <input className="field" name="title" placeholder="Title" required />
-            <input className="field" name="code" placeholder="Confirmation code" />
-            <input className="field" name="note" placeholder="Note" />
-            <label className="muted">QR / screenshot (stays on this device)<input className="field" type="file" name="image" accept="image/*" /></label>
-            <button className="btn btn-primary">Add</button>
-          </form>
-        </>
+            ))}
+          </div>
+        )
       ) : (
         <>
-          <button className="btn" onClick={() => confirm('Untick everything?') && save('packing', ...packing.map((p) => ({ id: p.id, packed: false })))}>Reset checklist</button>
-          {categories.map((c) => (
-            <div key={c} className="card">
-              <p className="font-semibold">{c}</p>
-              {packing.filter((p) => p.category === c).map((p) => (
-                <div key={p.id} className="flex justify-between py-1">
-                  <label className="flex gap-2"><input type="checkbox" checked={p.packed} onChange={() => save('packing', { id: p.id, packed: !p.packed })} />{p.name}</label>
-                  <button className="muted" aria-label={`Delete ${p.name}`} onClick={() => remove('packing', p.id)}>✕</button>
-                </div>
-              ))}
+          <div className="card flex items-center gap-2 !p-3.5">
+            <div className="min-w-0 flex-1">
+              <Meter
+                label="Packed"
+                value={packedCount}
+                max={packing.length}
+                text={`${packedCount}/${packing.length}`}
+              />
             </div>
-          ))}
-          <form className="flex gap-2" onSubmit={(e) => {
-            const form = e.currentTarget
-            onForm((v) => { save('packing', { tripId: trip!.id, name: v.name, category: v.category || 'Other', packed: false }); form.reset() })(e)
-          }}>
-            <input className="field" name="name" placeholder="Item" required />
-            <input className="field" name="category" placeholder="Category" />
-            <button className="btn btn-primary">Add</button>
-          </form>
+            <ActionMenu
+              label="Packing list actions"
+              title="Packing list"
+              items={[
+                {
+                  label: 'Reset checklist',
+                  danger: true,
+                  disabled: packedCount === 0,
+                  onClick: () => {
+                    if (confirm('Untick everything in the packing list?')) {
+                      save('packing', ...packing.map((p) => ({ id: p.id, packed: false })))
+                    }
+                  },
+                },
+              ]}
+            />
+          </div>
+
+          {categories.length === 0 ? (
+            <div className="card py-6 text-center">
+              <p className="muted">No packing items yet.</p>
+              <button type="button" className="btn btn-primary mt-3" onClick={() => setAddPackingOpen(true)}>
+                <PlusIcon /> Add first item
+              </button>
+            </div>
+          ) : (
+            categories.map((c) => (
+              <div key={c} className="card !p-0">
+                <p className="border-b border-stone-200 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-stone-500 dark:border-stone-800 dark:text-stone-400">
+                  {c}
+                </p>
+                <div className="divide-y divide-stone-200 dark:divide-stone-800">
+                  {packing
+                    .filter((p) => p.category === c)
+                    .map((p) => (
+                      <div key={p.id} className="flex items-center justify-between gap-2 px-4 py-2">
+                        <label className="flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={p.packed}
+                            onChange={() => save('packing', { id: p.id, packed: !p.packed })}
+                            className="h-5 w-5 shrink-0 accent-rose-700"
+                          />
+                          <span className={`truncate text-sm ${p.packed ? 'line-through text-stone-400 dark:text-stone-500' : ''}`}>
+                            {p.name}
+                          </span>
+                        </label>
+                        <ActionMenu
+                          label={`More actions for ${p.name}`}
+                          title={p.name}
+                          items={[
+                            {
+                              label: 'Delete item',
+                              danger: true,
+                              onClick: () => {
+                                if (confirm(`Delete “${p.name}”?`)) remove('packing', p.id)
+                              },
+                            },
+                          ]}
+                        />
+                      </div>
+                    ))}
+                </div>
+              </div>
+            ))
+          )}
         </>
       )}
+
+      {addBookingOpen && (
+        <BookingSheet
+          title="Add booking"
+          submitLabel="Add booking"
+          onClose={() => setAddBookingOpen(false)}
+          onSave={async (f) => {
+            const file = f.get('image') as File
+            const id = uid()
+            try { if (file && file.size) await putImage(id, file) } catch { return alert('Could not save the image on this device.') }
+            save('bookings', {
+              id,
+              tripId: trip!.id,
+              title: String(f.get('title')),
+              code: String(f.get('code')),
+              note: String(f.get('note')),
+              hasImage: Boolean(file && file.size > 0),
+            })
+            setAddBookingOpen(false)
+          }}
+        />
+      )}
+
+      {editingBooking && (
+        <BookingSheet
+          title="Edit booking"
+          submitLabel="Save changes"
+          initial={editingBooking}
+          onClose={() => setEditingBooking(null)}
+          onSave={async (f) => {
+            const file = f.get('image') as File
+            let hasImage = editingBooking.hasImage
+            if (file && file.size) {
+              try { await putImage(editingBooking.id, file); hasImage = true }
+              catch { return alert('Could not save the image on this device.') }
+            }
+            save('bookings', {
+              id: editingBooking.id,
+              title: String(f.get('title')),
+              code: String(f.get('code')),
+              note: String(f.get('note')),
+              hasImage,
+            })
+            setEditingBooking(null)
+          }}
+        />
+      )}
+
+      {addPackingOpen && (
+        <Sheet
+          title="Add packing item"
+          onClose={() => setAddPackingOpen(false)}
+          footer={
+            <button type="submit" form="add-packing-form" className="btn btn-primary w-full">
+              Add item
+            </button>
+          }
+        >
+          <form
+            id="add-packing-form"
+            className="grid gap-3"
+            onSubmit={onForm((v) => {
+              save('packing', {
+                tripId: trip!.id,
+                name: v.name,
+                category: v.category.trim() || 'Other',
+                packed: false,
+              })
+              setAddPackingOpen(false)
+            })}
+          >
+            <label className="grid gap-1 text-sm font-medium">
+              Item
+              <input className="field" name="name" placeholder="e.g. Power bank" required />
+            </label>
+            <label className="grid gap-1 text-sm font-medium">
+              Category
+              <input className="field" name="category" list="packing-categories" placeholder="e.g. Electronics" />
+              <datalist id="packing-categories">
+                {categories.map((c) => <option key={c} value={c} />)}
+              </datalist>
+            </label>
+          </form>
+        </Sheet>
+      )}
+
       {preview && <BookingPreview id={preview} onClose={() => setPreview('')} />}
     </div>
+  )
+}
+
+function BookingSheet({
+  title,
+  submitLabel,
+  initial,
+  onClose,
+  onSave,
+}: {
+  title: string
+  submitLabel: string
+  initial?: Booking
+  onClose: () => void
+  onSave: (f: FormData) => Promise<void>
+}) {
+  const hasDetails = Boolean(initial?.note || initial?.hasImage)
+  return (
+    <Sheet
+      title={title}
+      onClose={onClose}
+      footer={
+        <button type="submit" form="booking-form" className="btn btn-primary w-full">
+          {submitLabel}
+        </button>
+      }
+    >
+      <form
+        id="booking-form"
+        className="grid gap-3"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          await onSave(new FormData(e.currentTarget))
+        }}
+      >
+        <label className="grid gap-1 text-sm font-medium">
+          Title
+          <input className="field" name="title" defaultValue={initial?.title ?? ''} placeholder="e.g. Flight NH802" required />
+        </label>
+        <label className="grid gap-1 text-sm font-medium">
+          Confirmation code
+          <input className="field font-mono" name="code" defaultValue={initial?.code ?? ''} placeholder="e.g. ABC123" />
+        </label>
+        <details open={hasDetails} className="rounded-xl border border-stone-200 p-3 dark:border-stone-800">
+          <summary className="cursor-pointer text-sm font-medium text-stone-700 dark:text-stone-300">
+            More details
+          </summary>
+          <div className="mt-3 grid gap-3">
+            <label className="grid gap-1 text-sm font-medium">
+              Note
+              <textarea className="field min-h-20" name="note" defaultValue={initial?.note ?? ''} placeholder="Terminal, check-in time, seat…" />
+            </label>
+            <label className="grid gap-1 text-sm font-medium">
+              QR / screenshot (stays on this device)
+              <input className="field text-sm" type="file" name="image" accept="image/*" />
+            </label>
+          </div>
+        </details>
+      </form>
+    </Sheet>
   )
 }

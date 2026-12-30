@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { seed } from '../seed'
 import { useApp, useStored } from '../store'
-import { driveSync, merge, parseFile, toXml } from '../sync'
+import { driveSync, merge, parseFile } from '../sync'
 import type { Data } from '../types'
 import { appendRecords, exportTripFile, parseTripText, tripFileToRecords } from '../tripFile'
 import { Modal, onForm } from '../ui'
@@ -67,9 +67,8 @@ export default function Settings() {
           if (f) download(`${trip.name.replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '') || 'trip'}.json`, JSON.stringify(f, null, 2), 'application/json')
         }}>Export this trip .json (trip format)</button>}
         <button className="btn" onClick={() => download(`triphelper-${today()}.json`, JSON.stringify(data, null, 2), 'application/json')}>Export backup .json (all trips)</button>
-        <button className="btn" onClick={() => download(`triphelper-${today()}.xml`, toXml(data), 'application/xml')}>Export .xml</button>
         <label className="muted">Import & Merge
-          <input className="field" type="file" accept=".json,.xml" onChange={async (e) => {
+          <input className="field" type="file" accept=".json" onChange={async (e) => {
             const input = e.target
             const file = input.files?.[0]
             if (!file) return
@@ -78,7 +77,7 @@ export default function Settings() {
               try { setPending(parseFile(text)); setNewTrips(undefined) }
               catch (err) {
                 // Not a backup: maybe a single-trip file (e.g. from the AI prompt). Offer to add it as a new trip.
-                const r = text.trimStart().startsWith('<') ? undefined : parseTripText(text)
+                const r = parseTripText(text)
                 if (!r?.ok) throw err
                 setPending(undefined)
                 setNewTrips(r.trips.map((t) => tripFileToRecords(t.file, app.toHome).data))

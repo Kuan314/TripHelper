@@ -12,7 +12,7 @@ Offline-first trip planner PWA (React, Vite, TypeScript, Tailwind). Ships with a
 ## Features
 
 Overview, daily itinerary, buy list with Tax-Free estimate, currency converter with offline-cached rates,
-expenses and splits, booking vault, packing list, JSON/XML merge and optional Google Drive sync.
+expenses and splits, booking vault, packing list, JSON merge and optional Google Drive sync.
 
 ## Notes
 
@@ -264,7 +264,7 @@ Tap **+ Trip → Import JSON / AI**. Paste the JSON or upload a `.json` file, pr
 - Old all-trips backup files can be imported here too; each trip in them is added as a new trip.
 
 **Settings → Export this trip .json** writes the current trip in this same format, so exported files can be imported again.
-**Export backup .json / .xml** and **Import & Merge** keep the old all-trips backup format for syncing between devices.
+**Export backup .json** and **Import & Merge** keep the old all-trips backup format for syncing between devices.
 Settings → Import & Merge also accepts a trip file and offers to add it as a new trip.
 
 ### Existing data

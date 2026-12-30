@@ -22,33 +22,8 @@ export function merge(local: Data, incoming: Data): { data: Data; diff: Diff } {
   return { data, diff }
 }
 
-const esc = (s: string) => s.replace(/[&<>"\r]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\r': '&#13;' })[c]!)
-
-function encode(v: unknown, key?: string): string {
-  const k = key === undefined ? '' : ` k="${esc(key)}"`
-  if (Array.isArray(v)) return `<a${k}>${v.map((x) => encode(x)).join('')}</a>`
-  if (v && typeof v === 'object')
-    return `<o${k}>${Object.entries(v).filter(([, x]) => x !== undefined).map(([n, x]) => encode(x, n)).join('')}</o>`
-  const tag = typeof v === 'number' ? 'n' : typeof v === 'boolean' ? 'b' : 's'
-  return `<${tag}${k}>${esc(String(v))}</${tag}>`
-}
-function decode(el: Element): unknown {
-  if (el.tagName === 'a') return [...el.children].map(decode)
-  if (el.tagName === 'o') return Object.fromEntries([...el.children].map((c) => [c.getAttribute('k')!, decode(c)]))
-  const s = el.textContent ?? ''
-  return el.tagName === 'n' ? Number(s) : el.tagName === 'b' ? s === 'true' : s
-}
-export const toXml = (d: Data) => `<?xml version="1.0" encoding="UTF-8"?>\n<triphelper>${encode(d)}</triphelper>`
-
 export function parseFile(text: string): Data {
-  let d: unknown
-  if (text.trimStart().startsWith('<')) {
-    const doc = new DOMParser().parseFromString(text, 'application/xml')
-    const root = doc.querySelector('triphelper > o')
-    if (doc.querySelector('parsererror') || !root) throw new Error('Not a TripHelper XML file')
-    d = decode(root)
-  } else d = JSON.parse(text)
-  return migrateData(d)
+  return migrateData(JSON.parse(text))
 }
 
 /* Optional direct Google Drive sync (drive.file scope). */

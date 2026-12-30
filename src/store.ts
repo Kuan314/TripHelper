@@ -24,7 +24,7 @@ export function useAppState() {
   const [data, setData] = useStored<Data>('th.data', seed, parseFile)
   const [tripId, setTripId] = useStored('th.trip', () => 'tokyo-demo')
   const [rates, setRates] = useStored<Rates>('th.rates', () => ({ base: 'MYR', values: {}, fetchedAt: 0 }))
-  const [manual, setManual] = useStored<Record<string, number>>('th.manual', () => ({}))
+  // Older versions saved money-changer overrides in 'th.manual'. They are no longer used; the stored value is left untouched.
   const [rateError, setRateError] = useState('')
 
   const live = <K extends Coll>(c: K) => (data[c] as Base[]).filter((x) => !x.deletedAt) as Data[K]
@@ -61,10 +61,10 @@ export function useAppState() {
   }
   const remove = (c: Coll, id: string) => save(c, { id, deletedAt: Date.now() })
 
-  const toHome = (n: number, from: string) => convert(n, from, home, rates.base === home ? rates : { base: home, values: {}, fetchedAt: 0 }, manual)
+  const toHome = (n: number, from: string) => convert(n, from, home, rates.base === home ? rates : { base: home, values: {}, fetchedAt: 0 })
   const fmtHome = (n: number) => (Number.isFinite(n) ? money(n, home) : 'no rate yet')
 
-  return { data, setData, trip, trips, setTripId, of, save, remove, rates, manual, setManual, refreshRates, rateError, home, toHome, fmtHome }
+  return { data, setData, trip, trips, setTripId, of, save, remove, rates, refreshRates, rateError, home, toHome, fmtHome }
 }
 export type App = ReturnType<typeof useAppState>
 export const AppContext = createContext<App>(null!)

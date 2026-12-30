@@ -24,8 +24,8 @@ export function datesBetween(a: string, b: string) {
 export const daysUntil = (iso: string) => Math.round((parse(iso).getTime() - parse(today()).getTime()) / 86400000)
 
 /** Convert using rates quoted as "units per 1 base". Returns NaN when a rate is unknown. */
-export function convert(amount: number, from: string, to: string, rates: Rates, manual: Record<string, number>) {
-  const per = (c: string) => (c === rates.base ? 1 : (manual[`${rates.base}:${c}`] ?? rates.values[c] ?? NaN))
+export function convert(amount: number, from: string, to: string, rates: Rates) {
+  const per = (c: string) => (c === rates.base ? 1 : (rates.values[c] ?? NaN))
   return (amount / per(from)) * per(to)
 }
 export const mapsUrl = (place: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`

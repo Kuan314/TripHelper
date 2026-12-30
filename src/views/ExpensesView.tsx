@@ -34,7 +34,7 @@ export default function Expenses() {
         onForm((v) => {
           const amount = +v.amount
           const home = toHome(amount, v.currency)
-          if (!Number.isFinite(home)) return alert('No exchange rate yet. Set one in FX first.')
+          if (!Number.isFinite(home)) return alert('No exchange rate yet. Refresh rates in FX first.')
           const inSplit = people.filter((p) => (custom ? +v[`share-${p.id}`] > 0 : v[`in-${p.id}`]))
           if (!inSplit.length) return alert('Pick who shares this.')
           const sum = custom ? inSplit.reduce((n, p) => n + +v[`share-${p.id}`], 0) : inSplit.length

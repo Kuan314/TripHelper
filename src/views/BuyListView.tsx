@@ -19,7 +19,7 @@ export default function BuyList() {
 
   function log(i: BuyItem) {
     const home = toHome(total(i) - saving(i), i.currency)
-    if (!Number.isFinite(home)) return alert('No exchange rate yet. Set one in FX first.')
+    if (!Number.isFinite(home)) return alert('No exchange rate yet. Refresh rates in FX first.')
     const people = of('travellers')
     const paidBy = people[0]?.id ?? ''
     const id = uid()

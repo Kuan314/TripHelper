@@ -1,7 +1,7 @@
 name: Build and deploy
 on:
   push:
-    branches: [main, build-app]
+    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -10,7 +10,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout can't fetch this repo's SHA-256 commit IDs; git clone can.
+      - run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" .
       - uses: actions/setup-node@v4
         with:
           node-version: 22

@@ -5,7 +5,7 @@ import { parseTripText, type Issue } from '../tripFile'
 import type { TripFile } from '../tripFileSchema'
 
 /** Single constant for the free Gemini model used with Firebase AI Logic (GoogleAIBackend). */
-export const AI_MODEL = 'gemini-2.5-flash'
+export const AI_MODEL = 'gemini-3.5-flash-lite'
 
 export type AiMode = 'change' | 'ask'
 

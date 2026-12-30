@@ -9,7 +9,7 @@ const sampleJson = JSON.stringify(exportTripFile(data, tripId)!, null, 2)
 
 describe('aiLogic', () => {
   it('uses a single constant for the free Gemini flash model', () => {
-    expect(AI_MODEL).toBe('gemini-2.5-flash')
+    expect(AI_MODEL).toBe('gemini-3.5-flash-lite')
   })
 
   it('builds prompts for change and ask modes', () => {

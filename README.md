@@ -470,7 +470,7 @@ This works for shared trips too: the changes are written record by record and sy
 
 ### Ask AI inside the app
 
-Tap **Ask AI** on **Today** or **Plan** to use the built-in AI assistant (powered by Firebase AI Logic with `GoogleAIBackend` and `gemini-2.5-flash` on the free Spark tier, protected by Firebase App Check with reCAPTCHA Enterprise).
+Tap **Ask AI** on **Today** or **Plan** to use the built-in AI assistant (powered by Firebase AI Logic with `GoogleAIBackend` and `gemini-3.5-flash-lite` on the free Spark tier, protected by Firebase App Check with reCAPTCHA Enterprise).
 
 - Requires signing in with Google. Both AI Logic and App Check are lazy-loaded only when used, so local-only users pay zero cost.
 - **Change trip:** describe changes (e.g. “flight moved to 9am”) or paste a booking confirmation email. The AI returns the updated trip JSON, which goes through the exact same **Review update** preview, removal checkboxes, and **Restore previous version** undo flow as copy-paste updates. Viewers cannot apply changes.
@@ -504,7 +504,7 @@ Tap **Ask AI** on **Today** or **Plan** to use the built-in AI assistant (powere
 Open **Translate** next to **Ask AI** on **Today**, or go to **Lists → Translate**.
 
 - **Languages:** *My language* starts as English. *Their language* starts from the trip's local currency (JPY → Japanese, KRW → Korean, THB → Thai, TWD → Traditional Chinese, CNY → Simplified Chinese, VND → Vietnamese, IDR → Indonesian, MYR → Malay, and so on). For currencies used in several countries, such as EUR, the app suggests one language and asks you to pick. Use **⇄** to swap. Choices are saved per trip on this device.
-- **Text:** type anything and translate it with the same free, lazy-loaded Firebase AI Logic model as Ask AI (`gemini-2.5-flash`, `GoogleAIBackend`, App Check). Replies are structured JSON. For Japanese, Korean, Chinese, Thai, Khmer, and Burmese, a romanization / pronunciation line is shown too.
+- **Text:** type anything and translate it with the same free, lazy-loaded Firebase AI Logic model as Ask AI (`gemini-3.5-flash-lite`, `GoogleAIBackend`, App Check). Replies are structured JSON. For Japanese, Korean, Chinese, Thai, Khmer, and Burmese, a romanization / pronunciation line is shown too.
 - **Talk:** conversation mode with big **Me** and **Them** buttons. Each side can type, or speak with the browser's speech recognition (the mic is hidden if the browser doesn't support it). The history appears as chat bubbles showing both the original and the translation.
 - **Speak aloud** uses the device's speech voices and matches the target language. The button is hidden if the device has no voice for that language.
 - **Show to staff** opens the translation full screen in large text. **Flip 180°** turns it around so the person opposite can read it, and the screen stays awake (Wake Lock, as in the Bookings wallet).

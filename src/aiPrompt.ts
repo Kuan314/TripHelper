@@ -27,7 +27,7 @@ export const PROMPT_EXAMPLE = {
         ],
       },
     ],
-    buyList: [{ name: 'Sunscreen', price: 900, currency: 'JPY', qty: 3, store: 'Drugstore', url: '', taxFree: true }],
+    buyList: [{ name: 'Sunscreen', price: 900, currency: 'JPY', qty: 3, store: 'Drugstore', url: '', taxFree: true, homePrice: 45, homeMarket: 'MY', usualPrice: 1000 }],
     expenses: [],
     packing: [{ category: 'Documents', name: 'Passport' }],
   },
@@ -62,7 +62,7 @@ SCHEMA (types shown for guidance; output real values)
       "rainPlan": string,
       "stops": [{ "time": "HH:MM", "title": string, "place": string, "booking": string }]
     }],
-    "buyList": [{ "name": string, "price": number, "currency": "JPY", "qty": number, "store": string, "url": string, "taxFree": boolean }],
+    "buyList": [{ "name": string, "price": number, "currency": "JPY", "qty": number, "store": string, "url": string, "taxFree": boolean, "homePrice": number, "homeMarket": "MY" or "SG", "usualPrice": number, "usualCurrency": "JPY" }],
     "expenses": [{ "title": string, "date": "YYYY-MM-DD", "amount": number, "currency": "JPY", "paidBy": "Name", "shares": { "Name": number } }],
     "packing": [{ "category": string, "name": string }]
   }
@@ -74,6 +74,11 @@ FIELD NOTES
 - bookings: flights, hotels, tickets. A stop's "booking" is optional and must exactly match a bookings[].title.
 - days: one entry per date from startDate to endDate, in order. transit = transport/pass notes, rainPlan = rainy-day backup.
 - stops: in visiting order. time is 24-hour "HH:MM", or "" if there is no time. place is the place name used for the map link.
+- buyList[].homePrice, homeMarket, usualPrice, usualCurrency (optional): comparison prices for ONE item.
+  - If I compare prices with Singapore, or homeCurrency is SGD and I don't say otherwise, use homeMarket "SG" and write homePrice in SGD. Otherwise use homeMarket "MY" and write homePrice in MYR for Malaysia.
+  - homePrice: the typical price of buying the same item in that home market.
+  - usualPrice: the typical price in the destination country. It defaults to the first currency in "currencies". Set usualCurrency only if the usual price is in a different destination currency.
+  - Fill homePrice and usualPrice with typical prices only when you know them (from my itinerary or your knowledge). If you don't know a price, omit that field or use 0.
 
 FORMAT RULES
 - Dates: ISO format YYYY-MM-DD only (e.g. 2027-01-01). Never "1 Jan" or "01/02/2027".
@@ -85,7 +90,7 @@ FORMAT RULES
 - stops: in visiting order within the day.
 - bookings: only include real bookings from my itinerary. Never invent confirmation codes; use "" if unknown.
 - expenses: "paidBy" and every key in "shares" must be a name from "travellers". "shares" amounts are in homeCurrency.
-- Only use information from my itinerary; don't invent places, prices or bookings. Reasonable guesses for titles are fine.
+- Only use information from my itinerary; don't invent places, prices or bookings. Reasonable guesses for titles are fine. The only exception is the typical comparison prices (homePrice and usualPrice) described above.
 
 EXAMPLE (shortened: the real file lists every day)
 ${JSON.stringify(PROMPT_EXAMPLE, null, 2)}

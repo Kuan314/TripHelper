@@ -31,6 +31,11 @@ export interface TripFileBuyItem {
   qty: number
   store: string
   url: string
+  homePrice?: number // optional price for one item at home: MYR for Malaysia, SGD for Singapore
+  homeMarket?: 'MY' | 'SG' // omitted = trip.homeMarket, or the default from homeCurrency
+  otherHomePrice?: number // optional price for one item in the other home market; preserves both when switching
+  usualPrice?: number // optional usual price for one item in the destination country
+  usualCurrency?: string // optional; omitted = first destination currency in trip.currencies
   taxFree: boolean
   bought: boolean
   needsReceipt: boolean
@@ -56,6 +61,7 @@ export interface TripFile {
     startDate: string
     endDate: string
     homeCurrency: string
+    homeMarket?: 'MY' | 'SG' // default home market for Buy comparisons
     currencies: string[] // destination currencies
     budget: number // in homeCurrency
     dailyCap: number

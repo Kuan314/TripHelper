@@ -19,11 +19,12 @@ expenses and splits, booking vault, packing list, JSON/XML merge and optional Go
 - Data is stored in the browser. Export a backup now and then.
 - Booking screenshots stay on the device that added them.
 - Merge is last-write-wins per record, based on each device's clock.
-- Tax-Free figures are estimates. The converter's toggle takes 10% off; the buy list removes the 10% tax from a tax-inclusive price (about 9.1%). Check Japan's current refund rules before you travel.
+- Tax-Free figures are estimates. The buy list removes the 10% tax from a tax-inclusive price (about 9.1%). Check Japan's current refund rules before you travel.
 - Drive sync uses the `drive.file` scope, so it sees only files this app created for the signed-in account.
   For two people with different Google accounts, use file export/import.
 - Exchange rates: https://www.exchangerate-api.com. All conversions use these rates (cached for offline use).
-- The FX keypad is a calculator: enter amounts such as `1200 + 850 × 2`, with × and ÷ calculated before + and −. The converted amount updates as you type. **C** clears the input and **=** finishes the calculation.
+- The FX page lists your home currency and all added currencies together. Tap any currency and use the keypad to enter an amount such as `1200 + 850 × 2` (× and ÷ are calculated before + and −); every currency updates as you type. **C** clears the input and **=** finishes the calculation. **Refresh** at the top right updates the rates; offline, the saved rates are used.
+- The Buy page compares each item's price with buying it in Malaysia (MYR) or Singapore (SGD), which you can choose, and with its usual price in the destination country. Switching between Malaysia and Singapore changes the comparison for every item and keeps any prices saved for either market. Add these prices when adding an item or with **Add prices** on an existing item. Comparison prices are per item.
 
 ## Trip JSON format (schemaVersion 2)
 
@@ -171,7 +172,11 @@ Files that describe **one trip** now use a nested, versioned format instead:
         "taxFree": true,
         "bought": false,
         "needsReceipt": false,
-        "hasReceipt": false
+        "hasReceipt": false,
+        "homePrice": 45,
+        "homeMarket": "MY",
+        "usualPrice": 1000,
+        "usualCurrency": "JPY"
       },
       {
         "name": "Headphones",
@@ -183,7 +188,11 @@ Files that describe **one trip** now use a nested, versioned format instead:
         "taxFree": true,
         "bought": false,
         "needsReceipt": true,
-        "hasReceipt": false
+        "hasReceipt": false,
+        "homePrice": 350,
+        "homeMarket": "MY",
+        "usualPrice": 11000,
+        "usualCurrency": "JPY"
       }
     ],
     "expenses": [],
@@ -231,13 +240,14 @@ Files that describe **one trip** now use a nested, versioned format instead:
 | `trip.name` | Trip name (required). |
 | `trip.startDate`, `trip.endDate` | `YYYY-MM-DD`. End must not be before start; at most 60 days. |
 | `trip.homeCurrency` | 3-letter ISO 4217 code of your budgeting currency, e.g. `MYR`. Defaults to `MYR`. |
+| `trip.homeMarket` | Optional default home market for Buy comparisons: `MY` (Malaysia, MYR) or `SG` (Singapore, SGD). Defaults to `SG` when `homeCurrency` is SGD, otherwise `MY`. |
 | `trip.currencies` | Destination currency codes, e.g. `["JPY"]`. |
 | `trip.budget`, `trip.dailyCap`, `trip.shoppingBudget` | Numbers in `homeCurrency`. `dailyCap` defaults to budget ÷ days. |
 | `trip.travellers` | Names. Defaults to `["Me"]`. |
 | `trip.bookings` | `{ title, code, note }`. Screenshots stay on the device and are never exported. |
 | `trip.days` | One entry per date: `{ date, title, transit, weather, rainPlan, stops }`. Missing dates are added as empty days. |
 | `trip.days[].stops` | In visiting order: `{ time, title, place, booking }`. `time` is 24-hour `HH:MM` or `""`; `booking` is a booking **title**. |
-| `trip.buyList` | `{ name, price, currency, qty, store, url, taxFree, bought, needsReceipt, hasReceipt }`. `price` is per item. |
+| `trip.buyList` | `{ name, price, currency, qty, store, url, taxFree, bought, needsReceipt, hasReceipt }`. `price` is the actual price per item. Optional comparison fields: `homePrice` (price per item at home), `homeMarket` (`MY` = MYR, `SG` = SGD; defaults to the trip's home market), `otherHomePrice` (price per item in the other home market, kept when you switch between Malaysia and Singapore), `usualPrice` (usual price per item in the destination country), and `usualCurrency` (defaults to the first destination currency). Omit unknown comparison prices or use `0`; older files without these fields still load. |
 | `trip.expenses` | `{ title, date, amount, currency, homeAmount, paidBy, shares }`. `paidBy` and `shares` keys are traveller **names**; `shares` are in `homeCurrency`. |
 | `trip.packing` | `{ category, name, packed }`. |
 
@@ -298,7 +308,7 @@ SCHEMA (types shown for guidance; output real values)
       "rainPlan": string,
       "stops": [{ "time": "HH:MM", "title": string, "place": string, "booking": string }]
     }],
-    "buyList": [{ "name": string, "price": number, "currency": "JPY", "qty": number, "store": string, "url": string, "taxFree": boolean }],
+    "buyList": [{ "name": string, "price": number, "currency": "JPY", "qty": number, "store": string, "url": string, "taxFree": boolean, "homePrice": number, "homeMarket": "MY" or "SG", "usualPrice": number, "usualCurrency": "JPY" }],
     "expenses": [{ "title": string, "date": "YYYY-MM-DD", "amount": number, "currency": "JPY", "paidBy": "Name", "shares": { "Name": number } }],
     "packing": [{ "category": string, "name": string }]
   }
@@ -310,6 +320,11 @@ FIELD NOTES
 - bookings: flights, hotels, tickets. A stop's "booking" is optional and must exactly match a bookings[].title.
 - days: one entry per date from startDate to endDate, in order. transit = transport/pass notes, rainPlan = rainy-day backup.
 - stops: in visiting order. time is 24-hour "HH:MM", or "" if there is no time. place is the place name used for the map link.
+- buyList[].homePrice, homeMarket, usualPrice, usualCurrency (optional): comparison prices for ONE item.
+  - If I compare prices with Singapore, or homeCurrency is SGD and I don't say otherwise, use homeMarket "SG" and write homePrice in SGD. Otherwise use homeMarket "MY" and write homePrice in MYR for Malaysia.
+  - homePrice: the typical price of buying the same item in that home market.
+  - usualPrice: the typical price in the destination country. It defaults to the first currency in "currencies". Set usualCurrency only if the usual price is in a different destination currency.
+  - Fill homePrice and usualPrice with typical prices only when you know them (from my itinerary or your knowledge). If you don't know a price, omit that field or use 0.
 
 FORMAT RULES
 - Dates: ISO format YYYY-MM-DD only (e.g. 2027-01-01). Never "1 Jan" or "01/02/2027".
@@ -321,7 +336,7 @@ FORMAT RULES
 - stops: in visiting order within the day.
 - bookings: only include real bookings from my itinerary. Never invent confirmation codes; use "" if unknown.
 - expenses: "paidBy" and every key in "shares" must be a name from "travellers". "shares" amounts are in homeCurrency.
-- Only use information from my itinerary; don't invent places, prices or bookings. Reasonable guesses for titles are fine.
+- Only use information from my itinerary; don't invent places, prices or bookings. Reasonable guesses for titles are fine. The only exception is the typical comparison prices (homePrice and usualPrice) described above.
 
 EXAMPLE (shortened: the real file lists every day)
 {
@@ -378,7 +393,10 @@ EXAMPLE (shortened: the real file lists every day)
         "qty": 3,
         "store": "Drugstore",
         "url": "",
-        "taxFree": true
+        "taxFree": true,
+        "homePrice": 45,
+        "homeMarket": "MY",
+        "usualPrice": 1000
       }
     ],
     "expenses": [],

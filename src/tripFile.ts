@@ -1,6 +1,7 @@
 import { COLLS, type Base, type Data } from './types'
 import { TRIP_SCHEMA_VERSION, type TripFile } from './tripFileSchema'
 import { datesBetween, uid } from './utils'
+import type { BuyPrices, HomeMarket } from './types'
 
 export interface Issue { path: string; message: string }
 export interface ParsedTrip { file: TripFile; warnings: Issue[]; source: 'trip-file' | 'legacy-backup' }
@@ -227,6 +228,33 @@ class Checker {
 
 const pick = (o: Obj, ...keys: string[]) => { for (const k of keys) if (o[k] !== undefined) return k; return keys[0] }
 
+function effectiveMarket(t: { home: string; homeMarket?: HomeMarket }): HomeMarket {
+  return t.homeMarket ?? (t.home === 'SGD' ? 'SG' : 'MY')
+}
+
+const present = (v: unknown) => v !== undefined && v !== null && v !== ''
+
+function readMarket(c: Checker, o: Obj, path: string): HomeMarket | undefined {
+  const v = o.homeMarket
+  if (!present(v)) return undefined
+  const key = typeof v === 'string' ? v.trim().toUpperCase() : ''
+  if (['MY', 'MYR', 'MALAYSIA'].includes(key)) return 'MY'
+  if (['SG', 'SGD', 'SINGAPORE'].includes(key)) return 'SG'
+  c.err(path + '.homeMarket', 'must be "MY" (Malaysia) or "SG" (Singapore)')
+  return undefined
+}
+
+/** Copy only the optional comparison prices that are present. */
+function comparisonFields(b: BuyPrices): BuyPrices {
+  return {
+    ...(b.homePrice !== undefined ? { homePrice: b.homePrice } : {}),
+    ...(b.homeMarket !== undefined ? { homeMarket: b.homeMarket } : {}),
+    ...(b.otherHomePrice !== undefined ? { otherHomePrice: b.otherHomePrice } : {}),
+    ...(b.usualPrice !== undefined ? { usualPrice: b.usualPrice } : {}),
+    ...(b.usualCurrency !== undefined ? { usualCurrency: b.usualCurrency } : {}),
+  }
+}
+
 function readTrip(c: Checker, root: Obj): TripFile {
   // Accept { schemaVersion, trip: {...} }, or the trip object on its own.
   const wrapped = isObj(root.trip)
@@ -342,7 +370,20 @@ function readTrip(c: Checker, root: Obj): TripFile {
   }
   const days = [...daysByDate.values()].sort((a, b) => a.date.localeCompare(b.date))
 
+  const homeMarket = readMarket(c, t, p)
   const buyList = c.items(t, pick(t, 'buyList', 'buys', 'shoppingList'), p).map(([b, bp]) => {
+    const comparison: BuyPrices = {}
+    const itemMarket = readMarket(c, b, bp)
+    if (present(b.homePrice)) comparison.homePrice = c.num(b, 'homePrice', bp)
+    if (itemMarket) comparison.homeMarket = itemMarket
+    else if (present(b.homePrice)) comparison.homeMarket = homeMarket ?? (homeCurrency === 'SGD' ? 'SG' : 'MY')
+    if (present(b.otherHomePrice)) {
+      comparison.otherHomePrice = c.num(b, 'otherHomePrice', bp)
+      comparison.homeMarket ??= homeMarket ?? (homeCurrency === 'SGD' ? 'SG' : 'MY')
+    }
+    if (present(b.usualPrice)) comparison.usualPrice = c.num(b, 'usualPrice', bp)
+    if (present(b.usualCurrency)) comparison.usualCurrency = c.currency(b, 'usualCurrency', bp, currencies[0] ?? homeCurrency)
+    else if (present(b.usualPrice)) comparison.usualCurrency = currencies[0] ?? homeCurrency
     const currency = c.currency(b, 'currency', bp, currencies[0] ?? homeCurrency)
     const url = c.str(b, pick(b, 'url', 'link'), bp)
     if (url && !/^https?:\/\//i.test(url)) c.warn(`${bp}.url`, 'is not an http(s) link; kept but not shown as a link')
@@ -357,6 +398,7 @@ function readTrip(c: Checker, root: Obj): TripFile {
       bought: c.bool(b, 'bought', bp),
       needsReceipt: c.bool(b, 'needsReceipt', bp),
       hasReceipt: c.bool(b, 'hasReceipt', bp),
+      ...comparison,
     }
   })
 
@@ -396,9 +438,11 @@ function readTrip(c: Checker, root: Obj): TripFile {
     packed: c.bool(x, 'packed', xp),
   }))
 
+  const inferredMarket = buyList.find((b) => b.homeMarket)?.homeMarket
+  const selectedMarket = homeMarket ?? (inferredMarket !== (homeCurrency === 'SGD' ? 'SG' : 'MY') ? inferredMarket : undefined)
   return {
     schemaVersion: TRIP_SCHEMA_VERSION,
-    trip: { name, startDate, endDate, homeCurrency, currencies, budget, dailyCap, shoppingBudget, travellers, bookings, days, buyList, expenses, packing },
+    trip: { name, startDate, endDate, homeCurrency, ...(selectedMarket ? { homeMarket: selectedMarket } : {}), currencies, budget, dailyCap, shoppingBudget, travellers, bookings, days, buyList, expenses, packing },
   }
 }
 
@@ -424,7 +468,7 @@ export function legacyBackupToTripFiles(d: Data): TripFile[] {
     return {
       schemaVersion: TRIP_SCHEMA_VERSION,
       trip: {
-        name: t.name, startDate: t.start, endDate: t.end, homeCurrency: t.home, currencies: [...(t.currencies ?? [])],
+        name: t.name, startDate: t.start, endDate: t.end, homeCurrency: t.home, ...(t.homeMarket ? { homeMarket: t.homeMarket } : {}), currencies: [...(t.currencies ?? [])],
         budget: t.budget ?? 0, dailyCap: t.dailyCap ?? 0, shoppingBudget: t.shoppingBudget ?? 0,
         travellers: travellers.map((p) => p.name),
         bookings: bookings.map((b) => ({ title: b.title, code: b.code ?? '', note: b.note ?? '' })),
@@ -438,6 +482,11 @@ export function legacyBackupToTripFiles(d: Data): TripFile[] {
         buyList: mine(d.buys).map((b) => ({
           name: b.name, price: b.price, currency: b.currency, qty: b.qty, store: b.store ?? '', url: b.url ?? '',
           taxFree: !!b.taxFree, bought: !!b.bought, needsReceipt: !!b.needsReceipt, hasReceipt: !!b.hasReceipt,
+          ...comparisonFields({
+            ...b,
+            ...((b.homePrice !== undefined || b.otherHomePrice !== undefined) && !b.homeMarket ? { homeMarket: effectiveMarket(t) } : {}),
+            ...(b.usualPrice !== undefined && !b.usualCurrency ? { usualCurrency: (t.currencies ?? []).find((c) => c !== t.home) ?? t.home } : {}),
+          }),
         })),
         expenses: mine(d.expenses).map((e) => ({
           title: e.title, date: e.date, amount: e.amount, currency: e.currency, homeAmount: e.homeAmount, paidBy: nameOf(e.paidBy),
@@ -510,14 +559,14 @@ export function tripFileToRecords(file: TripFile, toHome?: RateLookup, now = Dat
 
   const data: Data = {
     version: 1,
-    trips: [{ id: tripId, ...base(), name: t.name, start: t.startDate, end: t.endDate, home: t.homeCurrency, currencies: [...t.currencies], budget: t.budget, dailyCap: t.dailyCap, shoppingBudget: t.shoppingBudget }],
+    trips: [{ id: tripId, ...base(), name: t.name, start: t.startDate, end: t.endDate, home: t.homeCurrency, currencies: [...t.currencies], budget: t.budget, dailyCap: t.dailyCap, shoppingBudget: t.shoppingBudget, ...(t.homeMarket ? { homeMarket: t.homeMarket } : {}) }],
     travellers: people,
     days,
     stops: t.days.flatMap((d, i) => d.stops.map((s, order) => ({
       ...scoped(), dayId: days[i].id, order, time: s.time, title: s.title, place: s.place,
       bookingId: s.booking ? bookings.find((b) => b.title === s.booking)?.id ?? '' : '',
     }))),
-    buys: t.buyList.map((b) => ({ ...scoped(), name: b.name, price: b.price, currency: b.currency, qty: b.qty, store: b.store, url: b.url, taxFree: b.taxFree, bought: b.bought, needsReceipt: b.needsReceipt, hasReceipt: b.hasReceipt, expenseId: '' })),
+    buys: t.buyList.map((b) => ({ ...scoped(), name: b.name, price: b.price, currency: b.currency, qty: b.qty, store: b.store, url: b.url, taxFree: b.taxFree, bought: b.bought, needsReceipt: b.needsReceipt, hasReceipt: b.hasReceipt, expenseId: '', ...comparisonFields(b) })),
     expenses: t.expenses.map((e) => {
       let homeAmount = e.homeAmount
       if (homeAmount === undefined) {

@@ -133,7 +133,11 @@
         "taxFree": true,
         "bought": false,
         "needsReceipt": false,
-        "hasReceipt": false
+        "hasReceipt": false,
+        "homePrice": 45,
+        "homeMarket": "MY",
+        "usualPrice": 1000,
+        "usualCurrency": "JPY"
       },
       {
         "name": "Headphones",
@@ -145,7 +149,11 @@
         "taxFree": true,
         "bought": false,
         "needsReceipt": true,
-        "hasReceipt": false
+        "hasReceipt": false,
+        "homePrice": 350,
+        "homeMarket": "MY",
+        "usualPrice": 11000,
+        "usualCurrency": "JPY"
       }
     ],
     "expenses": [],

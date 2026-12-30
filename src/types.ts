@@ -1,5 +1,14 @@
 export interface Base { id: string; updatedAt: number; deletedAt?: number }
+export type HomeMarket = 'MY' | 'SG'
+export interface BuyPrices {
+  homePrice?: number // price for one item in the home market
+  homeMarket?: HomeMarket // MY = MYR, SG = SGD
+  otherHomePrice?: number // saved price for one item in the other home market (MY or SG)
+  usualPrice?: number // usual price for one item in the destination
+  usualCurrency?: string // destination currency of usualPrice
+}
 export interface Trip extends Base {
+  homeMarket?: HomeMarket
   name: string; start: string; end: string; home: string; currencies: string[]
   budget: number; dailyCap: number; shoppingBudget: number
 }
@@ -7,7 +16,7 @@ interface Scoped extends Base { tripId: string }
 export interface Traveller extends Scoped { name: string }
 export interface Day extends Scoped { date: string; title: string; transit: string; weather: string; rainPlan: string }
 export interface Stop extends Scoped { dayId: string; order: number; time: string; title: string; place: string; bookingId: string }
-export interface BuyItem extends Scoped {
+export interface BuyItem extends Scoped, BuyPrices {
   name: string; price: number; currency: string; qty: number; store: string; url: string
   taxFree: boolean; bought: boolean; needsReceipt: boolean; hasReceipt: boolean; expenseId: string
 }

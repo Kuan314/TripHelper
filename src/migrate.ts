@@ -1,4 +1,4 @@
-import { COLLS, type Base, type Coll, type Data } from './types'
+import { COLLS, type Base, type BuyItem, type BuyPrices, type Coll, type Data } from './types'
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 
@@ -23,6 +23,19 @@ export function migrateData(input: unknown): Data {
   const str = (v: unknown, fallback = '') => (typeof v === 'string' ? v : fallback)
   const num = (v: unknown, fallback = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() && Number.isFinite(+v) ? +v : fallback)
 
+  const optionalPrices = (item: BuyItem): BuyPrices => {
+    const b = item as unknown as Record<string, unknown>
+    const x: Record<string, unknown> = {}
+    for (const k of ['homePrice', 'otherHomePrice', 'usualPrice']) {
+      if (!(k in b)) continue
+      const v = num(b[k], NaN)
+      x[k] = Number.isFinite(v) && v >= 0 ? v : undefined
+    }
+    if ('homeMarket' in b) x.homeMarket = b.homeMarket === 'MY' || b.homeMarket === 'SG' ? b.homeMarket : undefined
+    if ('usualCurrency' in b) x.usualCurrency = typeof b.usualCurrency === 'string' && b.usualCurrency ? b.usualCurrency : undefined
+    return x as BuyPrices
+  }
+
   out.trips = out.trips.map((t) => ({
     ...t,
     name: str(t.name, 'Untitled trip'),
@@ -33,6 +46,7 @@ export function migrateData(input: unknown): Data {
     budget: num(t.budget),
     dailyCap: num(t.dailyCap),
     shoppingBudget: num(t.shoppingBudget),
+    ...('homeMarket' in t ? { homeMarket: t.homeMarket === 'MY' || t.homeMarket === 'SG' ? t.homeMarket : undefined } : {}),
   }))
   const tripIds = new Set(out.trips.map((t) => t.id))
   const scoped = <T extends { tripId: string }>(list: T[]) => list.filter((r) => typeof r.tripId === 'string' && tripIds.has(r.tripId))
@@ -46,6 +60,7 @@ export function migrateData(input: unknown): Data {
   out.buys = scoped(out.buys).map((b) => ({
     ...b, name: str(b.name), price: num(b.price), currency: str(b.currency, 'MYR'), qty: num(b.qty, 1), store: str(b.store), url: str(b.url),
     taxFree: !!b.taxFree, bought: !!b.bought, needsReceipt: !!b.needsReceipt, hasReceipt: !!b.hasReceipt, expenseId: str(b.expenseId),
+    ...optionalPrices(b),
   }))
   out.expenses = scoped(out.expenses).map((e) => ({
     ...e, title: str(e.title), date: str(e.date), amount: num(e.amount), currency: str(e.currency, 'MYR'), homeAmount: num(e.homeAmount),

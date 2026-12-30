@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useApp } from '../store'
-import { CURRENCIES, money } from '../utils'
+import { CURRENCIES } from '../utils'
 import { displayExpression, evaluate, formatCalc, hasBinaryOperator, pressCalc, type CalcState } from '../calculator'
+import { currencyFlag, currencyList, formatAmount, fxConvert, switchInput } from '../fx'
 
 const KEYS = [
   '1', '2', '3', '÷',
@@ -14,55 +15,111 @@ const LABELS: Record<string, string> = {
 }
 
 export default function Currency() {
-  const { trip, save, toHome, fmtHome, rates, refreshRates, rateError, home } = useApp()
+  const { trip, save, rates, refreshRates, rateError, home } = useApp()
+  const list = currencyList(home, trip!.currencies)
   const [cur, setCur] = useState(trip!.currencies[0] ?? home)
   const [calc, setCalc] = useState<CalcState>({ input: '1000' })
-  const [taxFree, setTaxFree] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
+  const active = list.includes(cur) ? cur : home
   const input = calc.input
   const result = evaluate(input)
   const amount = result.ok ? result.value : 0
-  const net = taxFree ? amount * 0.9 : amount
-  const rate = rates.values[cur]
   const press = (k: string) => setCalc((c) => pressCalc(c, k))
+  const available = CURRENCIES.filter((c) => !list.includes(c))
+
+  function select(c: string) {
+    if (c === active) return
+    const next = switchInput(calc, active, c, home, rates)
+    if (!next) return
+    setCur(c)
+    setCalc(next)
+  }
+
+  function removeCurrency(c: string) {
+    if (c === home) return
+    if (c === active) {
+      setCalc(switchInput(calc, active, home, home, rates) ?? { input: '' })
+      setCur(home)
+    }
+    save('trips', { id: trip!.id, currencies: trip!.currencies.filter((x) => x !== c) })
+  }
+
+  async function refresh() {
+    if (refreshing) return
+    setRefreshing(true)
+    try { await refreshRates() } finally { setRefreshing(false) }
+  }
+
+  const hasRates = rates.base === home && rates.fetchedAt > 0
+  const updated = hasRates ? new Date(rates.fetchedAt) : null
+  const status = rateError ? (hasRates ? 'Saved rates' : 'No rates')
+    : updated ? updated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''
+
   return (
     <div className="grid gap-3">
-      <div className="flex flex-wrap gap-2">
-        {trip!.currencies.map((c) => <button key={c} className={`chip ${c === cur ? 'btn-primary' : ''}`} onClick={() => setCur(c)}>{c}</button>)}
-        <select aria-label="Add currency" className="chip bg-transparent" value="" onChange={(e) => { save('trips', { id: trip!.id, currencies: [...trip!.currencies, e.target.value] }); setCur(e.target.value) }}>
-          <option value="">+ Currency</option>
-          {CURRENCIES.filter((c) => c !== home && !trip!.currencies.includes(c)).map((c) => <option key={c}>{c}</option>)}
-        </select>
-      </div>
-      <div className="card text-center">
-        <div aria-live="polite" aria-atomic="true" className="break-words [overflow-wrap:anywhere]">
-          {calc.previous !== undefined && <p className="muted">{displayExpression(calc.previous)} =</p>}
-          <p className={`${input.length > 18 ? 'text-2xl' : 'text-3xl'} font-bold`}>{displayExpression(input) || '0'} {cur}</p>
-          {result.ok && hasBinaryOperator(input) && <p className="muted">= {formatCalc(amount)} {cur}</p>}
-          {result.ok
-            ? <p className="text-2xl">{fmtHome(toHome(amount, cur))}</p>
-            : <p role="alert" className="text-lg font-semibold text-red-600 dark:text-red-400">{result.error}</p>}
-          {taxFree && result.ok && <p className="font-semibold text-emerald-600">Tax-Free (-10%): {fmtHome(toHome(net, cur))}</p>}
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-lg font-semibold">Currency</h1>
+        <div className="flex items-center gap-2">
+          {status && <span className="text-xs text-stone-500 dark:text-stone-400" title={rateError || updated?.toLocaleString()} aria-live="polite">{status}</span>}
+          <button type="button" className="btn flex items-center gap-1.5" aria-label="Refresh rates" title={rateError || (updated ? 'Rates updated ' + updated.toLocaleString() : 'Refresh rates')}
+            disabled={refreshing} onClick={refresh}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" className={'h-4 w-4' + (refreshing ? ' animate-spin' : '')} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" /><path d="M21 3v6h-6" />
+            </svg>
+            Refresh
+          </button>
         </div>
       </div>
-      <div className="flex flex-wrap gap-2">
-        {[100, 500, 1000, 3000, 10000].map((n) => <button key={n} className="chip" onClick={() => setCalc({ input: String(n) })}>{n.toLocaleString()}</button>)}
-        <button className={`chip ${taxFree ? 'btn-primary' : ''}`} aria-pressed={taxFree} onClick={() => setTaxFree(!taxFree)}>Tax-Free -10%</button>
+
+      <div className="card divide-y divide-stone-200 !p-0 dark:divide-stone-800" aria-label="Currencies" aria-live="polite">
+        {list.map((c) => {
+          const selected = c === active
+          const value = fxConvert(amount, active, c, home, rates)
+          const canSelect = selected || switchInput(calc, active, c, home, rates) !== null
+          return (
+            <div key={c} className={'flex items-center rounded-2xl ' + (selected ? 'bg-rose-50 ring-2 ring-inset ring-rose-600 dark:bg-rose-950/40 dark:ring-rose-500' : '')}>
+              <button type="button" aria-pressed={selected} aria-label={'Enter amount in ' + c} disabled={!canSelect}
+                className="flex min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left disabled:opacity-60" onClick={() => select(c)}>
+                <span aria-hidden="true" className="shrink-0 text-2xl leading-none">{currencyFlag(c)}</span>
+                <span className="shrink-0 font-semibold">{c}</span>
+                <span className="min-w-0 flex-1 text-right [overflow-wrap:anywhere]">
+                  {selected ? (
+                    <>
+                      <span className={'block font-bold ' + (input.length > 12 ? 'text-lg' : 'text-2xl')}>{displayExpression(input) || '0'}</span>
+                      {result.ok && hasBinaryOperator(input) && <span className="muted block">= {formatCalc(amount).replace('-', '−')}</span>}
+                    </>
+                  ) : (
+                    <span className={'block ' + (formatAmount(value, c).length > 12 ? 'text-lg' : 'text-2xl')}>{result.ok ? formatAmount(value, c) : '—'}</span>
+                  )}
+                </span>
+              </button>
+              {c !== home
+                ? <button type="button" aria-label={'Remove ' + c} className="mr-1 flex h-10 w-9 shrink-0 items-center justify-center rounded-lg text-lg text-stone-400 hover:text-rose-600" onClick={() => removeCurrency(c)}>×</button>
+                : <span aria-hidden="true" className="mr-1 w-9 shrink-0" />}
+            </div>
+          )
+        })}
       </div>
+      {!result.ok && <p role="alert" className="text-center text-sm font-semibold text-red-600 dark:text-red-400">{result.error}</p>}
+
+      {available.length > 0 && (
+        <select aria-label="Add currency" className="field" value="" onChange={(e) => {
+          const c = e.target.value
+          if (c && !list.includes(c)) save('trips', { id: trip!.id, currencies: [...trip!.currencies, c] })
+        }}>
+          <option value="">+ Add currency</option>
+          {available.map((c) => <option key={c} value={c}>{currencyFlag(c)} {c}</option>)}
+        </select>
+      )}
+
       <div className="grid grid-cols-4 gap-2" role="group" aria-label="Calculator keypad">
         {KEYS.map((k) => (
           <button key={k} type="button" aria-label={LABELS[k] ?? k}
-            className={`btn min-h-14 px-1 py-4 text-xl active:scale-95 ${['+', '−', '×', '÷'].includes(k) ? 'bg-stone-100 font-semibold text-rose-700 dark:bg-stone-800 dark:text-rose-400' : ''}`}
+            className={'btn min-h-12 px-1 py-2 text-xl active:scale-95 ' + (['+', '−', '×', '÷'].includes(k) ? 'bg-stone-100 font-semibold text-rose-700 dark:bg-stone-800 dark:text-rose-400' : '')}
             onClick={() => press(k)}>{k}</button>
         ))}
-        <button type="button" aria-label={LABELS.C} className="btn col-span-2 min-h-14 px-1 py-4 text-xl active:scale-95" onClick={() => press('C')}>C</button>
-        <button type="button" aria-label={LABELS['=']} className="btn btn-primary col-span-2 min-h-14 px-1 py-4 text-xl active:scale-95" onClick={() => press('=')}>=</button>
-      </div>
-      <div className="card grid gap-2">
-        <p>{rate ? `1 ${home} = ${rate.toFixed(4)} ${cur}` : 'No rate yet'}</p>
-        <p className="muted">{rates.fetchedAt ? `Fetched ${new Date(rates.fetchedAt).toLocaleString()}` : 'Never fetched'} · <a className="underline" href="https://www.exchangerate-api.com" target="_blank" rel="noreferrer">Rates by ExchangeRate-API</a></p>
-        {rateError && <p className="text-sm text-red-600">{rateError}</p>}
-        <button className="btn" onClick={refreshRates}>Refresh rates</button>
-        {result.ok && <p className="muted">Example: {money(net, cur)} → {fmtHome(toHome(net, cur))}</p>}
+        <button type="button" aria-label={LABELS.C} className="btn col-span-2 min-h-12 px-1 py-2 text-xl active:scale-95" onClick={() => press('C')}>C</button>
+        <button type="button" aria-label={LABELS['=']} className="btn btn-primary col-span-2 min-h-12 px-1 py-2 text-xl active:scale-95" onClick={() => press('=')}>=</button>
       </div>
     </div>
   )

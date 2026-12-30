@@ -2,6 +2,8 @@ export interface CalcState {
   input: string
   /** The expression that produced the current result, shown until the next key press. */
   previous?: string
+  /** The input came from switching currencies: typing a digit starts a new amount. */
+  fresh?: boolean
 }
 
 export type CalcResult =
@@ -104,7 +106,7 @@ export function pressCalc(state: CalcState, key: string): CalcState {
   }
 
   let v = state.input
-  if (state.previous !== undefined) {
+  if (state.previous !== undefined || state.fresh) {
     // A digit or decimal starts a new calculation; an operator continues from the result.
     if (/^[0-9.]$/.test(key)) v = ''
   }

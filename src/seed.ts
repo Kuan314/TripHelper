@@ -32,8 +32,8 @@ export function seed(): Data {
       stop('s9', 5, 0, '10:00', 'Ginza shopping', 'Ginza'),
     ],
     buys: [
-      r('i1', { name: 'Sunscreen', price: 900, currency: 'JPY', qty: 3, store: 'Drugstore', url: '', taxFree: true, bought: false, needsReceipt: false, hasReceipt: false, expenseId: '' }),
-      r('i2', { name: 'Headphones', price: 10000, currency: 'JPY', qty: 1, store: 'Akihabara', url: '', taxFree: true, bought: false, needsReceipt: true, hasReceipt: false, expenseId: '' }),
+      r('i1', { name: 'Sunscreen', price: 900, homePrice: 45, homeMarket: 'MY', usualPrice: 1000, usualCurrency: 'JPY', currency: 'JPY', qty: 3, store: 'Drugstore', url: '', taxFree: true, bought: false, needsReceipt: false, hasReceipt: false, expenseId: '' }),
+      r('i2', { name: 'Headphones', price: 10000, homePrice: 350, homeMarket: 'MY', usualPrice: 11000, usualCurrency: 'JPY', currency: 'JPY', qty: 1, store: 'Akihabara', url: '', taxFree: true, bought: false, needsReceipt: true, hasReceipt: false, expenseId: '' }),
     ],
     expenses: [],
     bookings: [

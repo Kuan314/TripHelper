@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { pressCalc } from './calculator'
 import { comparePrices, homePriceFor, priceText, tripHomeMarket } from './buyPrices'
+import { money } from './utils'
 import { currencyFlag, currencyList, fxConvert, switchInput } from './fx'
 import { migrateData } from './migrate'
 import { seed } from './seed'
@@ -144,5 +145,15 @@ describe('buy list comparison prices', () => {
     expect(c.home).toBe(120)
     expect(c.vsHome?.text).toContain('vs Malaysia')
     expect(c.vsUsual?.kind).toBe('same')
+  })
+})
+
+describe('unified currency formatting', () => {
+  it('uses the same unambiguous format in money() and priceText()', () => {
+    expect(money(2700, 'JPY')).toBe(priceText(2700, 'JPY'))
+    expect(money(2700, 'JPY')).toBe('JPY 2,700')
+    expect(money(12.5, 'SGD')).toBe('SGD 12.50')
+    expect(money(50, 'MYR')).toBe(priceText(50, 'MYR'))
+    expect(money(NaN, 'JPY')).toBe('no rate yet')
   })
 })

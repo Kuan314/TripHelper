@@ -1,54 +1,175 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ComponentType, type SVGProps } from 'react'
+import { CheckIcon, ChevronDownIcon, ListsIcon, MoneyIcon, MoreIcon, PlanIcon, PlusIcon, TodayIcon } from './icons'
 import { AppContext, useAppState, useStored } from './store'
-import BuyList from './views/BuyListView'
-import Currency from './views/CurrencyView'
-import Expenses from './views/ExpensesView'
+import { Sheet } from './ui'
+import { fmtRange } from './utils'
 import Itinerary from './views/ItineraryView'
+import MoneyView, { type MoneySubTab } from './views/MoneyView'
 import NewTripModal from './views/NewTripModal'
 import Overview from './views/OverviewView'
 import Settings from './views/SettingsSyncView'
-import VaultPacking from './views/VaultPackingView'
+import VaultPacking, { type ListsSubTab } from './views/VaultPackingView'
 
-export type Tab = 'Home' | 'Plan' | 'Buy' | 'FX' | 'Money' | 'Vault' | 'Settings'
-const TABS: Tab[] = ['Home', 'Plan', 'Buy', 'FX', 'Money', 'Vault', 'Settings']
+export type Tab = 'Today' | 'Plan' | 'Money' | 'Lists' | 'More'
+export interface NavOptions {
+  dayId?: string
+  moneyTab?: MoneySubTab
+  listsTab?: ListsSubTab
+}
+
+const TABS: { id: Tab; label: string; Icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
+  { id: 'Today', label: 'Today', Icon: TodayIcon },
+  { id: 'Plan', label: 'Plan', Icon: PlanIcon },
+  { id: 'Money', label: 'Money', Icon: MoneyIcon },
+  { id: 'Lists', label: 'Lists', Icon: ListsIcon },
+  { id: 'More', label: 'More', Icon: MoreIcon },
+]
 
 export default function App() {
   const app = useAppState()
-  const [tab, setTab] = useState<Tab>('Home')
+  const [tab, setTab] = useState<Tab>('Today')
   const [dayId, setDayId] = useState('')
-  const [adding, setAdding] = useState(false)
+  const [moneyTab, setMoneyTab] = useState<MoneySubTab>('Expenses')
+  const [listsTab, setListsTab] = useState<ListsSubTab>('Bookings')
+  const [switcherOpen, setSwitcherOpen] = useState(false)
+  const [newTripMode, setNewTripMode] = useState<'blank' | 'import' | null>(null)
   const [dark, setDark] = useStored('th.dark', () => matchMedia('(prefers-color-scheme: dark)').matches)
   useEffect(() => { document.documentElement.classList.toggle('dark', dark) }, [dark])
 
-  const go = (t: Tab, day?: string) => { if (day) setDayId(day); setTab(t); scrollTo(0, 0) }
+  const go = (t: Tab, opts?: NavOptions) => {
+    if (opts?.dayId) setDayId(opts.dayId)
+    if (opts?.moneyTab) setMoneyTab(opts.moneyTab)
+    if (opts?.listsTab) setListsTab(opts.listsTab)
+    setTab(t)
+    scrollTo(0, 0)
+  }
+
   return (
     <AppContext.Provider value={app}>
       <div className="mx-auto max-w-2xl px-3 pt-3 pb-24">
-        <header className="mb-3 flex items-center gap-2">
-          <select aria-label="Trip" className="field font-semibold" value={app.trip?.id ?? ''} onChange={(e) => { app.setTripId(e.target.value); setDayId('') }}>
-            {app.trips.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
-          <button className="btn whitespace-nowrap" onClick={() => setAdding(true)}>+ Trip</button>
-          <button className="btn" aria-label="Toggle theme" onClick={() => setDark(!dark)}>{dark ? '☀️' : '🌙'}</button>
+        <header className="mb-3 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            aria-label="Switch trip"
+            onClick={() => setSwitcherOpen(true)}
+            className="flex min-h-10 min-w-0 max-w-full items-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-left shadow-sm transition-colors hover:bg-stone-50 dark:border-stone-800 dark:bg-stone-900 dark:hover:bg-stone-800"
+          >
+            <span className="truncate font-semibold text-stone-900 dark:text-stone-100">
+              {app.trip ? app.trip.name : 'Select trip'}
+            </span>
+            <ChevronDownIcon className="h-4 w-4 shrink-0 text-stone-500 dark:text-stone-400" />
+          </button>
         </header>
+
         <main key={app.trip?.id}>
-          {tab === 'Settings' ? <Settings />
-            : !app.trip ? <p className="card">No trips yet. Tap “+ Trip” to create one or import JSON, or import a backup in Settings.</p>
-            : tab === 'Home' ? <Overview go={go} />
-            : tab === 'Plan' ? <Itinerary dayId={dayId} setDayId={setDayId} />
-            : tab === 'Buy' ? <BuyList />
-            : tab === 'FX' ? <Currency />
-            : tab === 'Money' ? <Expenses />
-            : <VaultPacking />}
+          {tab === 'More' ? (
+            <Settings dark={dark} setDark={setDark} />
+          ) : !app.trip ? (
+            <div className="card grid gap-3 text-center">
+              <p className="font-semibold">No trips yet</p>
+              <p className="muted">Create a blank trip or import an itinerary from JSON / AI.</p>
+              <div className="flex justify-center gap-2">
+                <button type="button" className="btn btn-primary" onClick={() => setNewTripMode('blank')}>New trip</button>
+                <button type="button" className="btn" onClick={() => setNewTripMode('import')}>Import JSON</button>
+              </div>
+            </div>
+          ) : tab === 'Today' ? (
+            <Overview go={go} />
+          ) : tab === 'Plan' ? (
+            <Itinerary dayId={dayId} setDayId={setDayId} />
+          ) : tab === 'Money' ? (
+            <MoneyView subTab={moneyTab} setSubTab={setMoneyTab} />
+          ) : (
+            <VaultPacking subTab={listsTab} setSubTab={setListsTab} />
+          )}
         </main>
       </div>
-      <nav className="fixed inset-x-0 bottom-0 grid grid-cols-7 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-stone-800 dark:bg-stone-900">
-        {TABS.map((t) => (
-          <button key={t} onClick={() => go(t)} aria-current={tab === t ? 'page' : undefined}
-            className={`py-3 text-xs ${tab === t ? 'font-bold text-rose-700 dark:text-rose-400' : ''}`}>{t}</button>
-        ))}
+
+      <nav
+        aria-label="Primary"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-stone-200 bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)] dark:border-stone-800 dark:bg-stone-900/95"
+      >
+        {TABS.map(({ id, label, Icon }) => {
+          const active = tab === id
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => go(id)}
+              aria-current={active ? 'page' : undefined}
+              className={
+                'flex min-h-14 flex-col items-center justify-center gap-0.5 py-2 text-[11px] transition-colors ' +
+                (active
+                  ? 'font-semibold text-rose-700 dark:text-rose-400'
+                  : 'text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200')
+              }
+            >
+              <Icon className="h-5 w-5" />
+              <span>{label}</span>
+            </button>
+          )
+        })}
       </nav>
-      {adding && <NewTripModal onClose={() => setAdding(false)} />}
+
+      {switcherOpen && (
+        <Sheet
+          title="Your trips"
+          onClose={() => setSwitcherOpen(false)}
+          footer={
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => { setSwitcherOpen(false); setNewTripMode('blank') }}
+              >
+                <PlusIcon /> New trip
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => { setSwitcherOpen(false); setNewTripMode('import') }}
+              >
+                Import JSON / AI
+              </button>
+            </div>
+          }
+        >
+          {app.trips.length === 0 ? (
+            <p className="muted py-4 text-center">No trips yet.</p>
+          ) : (
+            <div className="divide-y divide-stone-200 rounded-xl border border-stone-200 dark:divide-stone-800 dark:border-stone-800">
+              {app.trips.map((t) => {
+                const selected = t.id === app.trip?.id
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      app.setTripId(t.id)
+                      setDayId('')
+                      setSwitcherOpen(false)
+                    }}
+                    className={
+                      'flex w-full items-center justify-between gap-3 px-3 py-3 text-left transition-colors first:rounded-t-xl last:rounded-b-xl ' +
+                      (selected ? 'bg-rose-50/70 dark:bg-rose-950/30' : 'hover:bg-stone-50 dark:hover:bg-stone-800/50')
+                    }
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold">{t.name}</p>
+                      <p className="muted text-xs">{fmtRange(t.start, t.end)}</p>
+                    </div>
+                    {selected && <CheckIcon className="h-5 w-5 shrink-0 text-rose-700 dark:text-rose-400" />}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </Sheet>
+      )}
+
+      {newTripMode && (
+        <NewTripModal initialMode={newTripMode} onClose={() => setNewTripMode(null)} />
+      )}
     </AppContext.Provider>
   )
 }

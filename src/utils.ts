@@ -3,8 +3,15 @@ import type { Rates } from './types'
 export const uid = () => crypto.randomUUID()
 export const CURRENCIES = ['MYR', 'JPY', 'USD', 'SGD', 'EUR', 'GBP', 'CNY', 'KRW', 'THB', 'TWD', 'AUD', 'HKD', 'IDR']
 
-export const money = (n: number, cur: string) =>
-  new Intl.NumberFormat('en-MY', { style: 'currency', currency: cur, currencyDisplay: cur === 'MYR' ? 'symbol' : 'narrowSymbol' }).format(n)
+/** Unambiguous currency display used everywhere: MYR as RM, others as "CODE amount". */
+export function money(n: number, cur: string): string {
+  if (!Number.isFinite(n)) return 'no rate yet'
+  if (cur === 'MYR') {
+    return new Intl.NumberFormat('en-MY', { style: 'currency', currency: 'MYR', currencyDisplay: 'symbol' }).format(n)
+  }
+  const digits = new Intl.NumberFormat('en-MY', { style: 'currency', currency: cur }).resolvedOptions().maximumFractionDigits ?? 2
+  return cur + ' ' + new Intl.NumberFormat('en-MY', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n)
+}
 
 const parse = (iso: string) => new Date(iso + 'T00:00:00')
 export const isoDate = (d: Date) =>

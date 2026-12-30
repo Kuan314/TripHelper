@@ -29,15 +29,10 @@ export function destinationCurrency(trip: Trip): string {
 
 export const knownPrice = (n: number | undefined): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0
 
-/** Unambiguous price text: the app's narrow symbols otherwise show SGD, USD and others all as "$". */
-export function priceText(n: number, c: string): string {
-  if (!Number.isFinite(n)) return 'no rate yet'
-  if (c === 'MYR') return money(n, c)
-  const digits = new Intl.NumberFormat('en-MY', { style: 'currency', currency: c }).resolvedOptions().maximumFractionDigits ?? 2
-  return c + ' ' + new Intl.NumberFormat('en-MY', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(n)
-}
+/** Unified unambiguous price text across the entire app. */
+export const priceText = (n: number, c: string): string => money(n, c)
 
-export interface PriceComparison { text: string; kind: 'good' | 'bad' | 'same' }
+export interface PriceComparison { text: string; shortText: string; kind: 'good' | 'bad' | 'same' }
 
 function difference(reference: number, actual: number) {
   const diff = reference - actual
@@ -60,15 +55,15 @@ export function comparePrices(item: BuyItem, trip: Trip, tripMarket: HomeMarket,
   const tripPrice = knownPrice(item.price) ? actual : usual
   if (Number.isFinite(home) && Number.isFinite(tripPrice)) {
     const d = difference(home, tripPrice)
-    if (d.same) vsHome = { text: `Same price as ${MARKETS[market].short}`, kind: 'same' }
-    else if (d.diff > 0) vsHome = { text: `Save ${priceText(d.diff, trip.home)} (${d.percent}%) vs ${MARKETS[market].short}`, kind: 'good' }
-    else vsHome = { text: `Pricier by ${priceText(-d.diff, trip.home)} (${d.percent}%) than ${MARKETS[market].short}`, kind: 'bad' }
+    if (d.same) vsHome = { text: `Same price as ${MARKETS[market].short}`, shortText: `Same as ${MARKETS[market].short}`, kind: 'same' }
+    else if (d.diff > 0) vsHome = { text: `Save ${priceText(d.diff, trip.home)} (${d.percent}%) vs ${MARKETS[market].short}`, shortText: `Save ${d.percent}% vs ${MARKETS[market].short}`, kind: 'good' }
+    else vsHome = { text: `Pricier by ${priceText(-d.diff, trip.home)} (${d.percent}%) than ${MARKETS[market].short}`, shortText: `+${d.percent}% vs ${MARKETS[market].short}`, kind: 'bad' }
   }
   if (Number.isFinite(actual) && Number.isFinite(usual)) {
     const d = difference(usual, actual)
-    if (d.same) vsUsual = { text: 'Same as usual trip price', kind: 'same' }
-    else if (d.diff > 0) vsUsual = { text: `${priceText(d.diff, trip.home)} (${d.percent}%) below usual trip price`, kind: 'good' }
-    else vsUsual = { text: `${priceText(-d.diff, trip.home)} (${d.percent}%) above usual trip price`, kind: 'bad' }
+    if (d.same) vsUsual = { text: 'Same as usual trip price', shortText: 'Usual price', kind: 'same' }
+    else if (d.diff > 0) vsUsual = { text: `${priceText(d.diff, trip.home)} (${d.percent}%) below usual trip price`, shortText: `${d.percent}% below usual`, kind: 'good' }
+    else vsUsual = { text: `${priceText(-d.diff, trip.home)} (${d.percent}%) above usual trip price`, shortText: `${d.percent}% above usual`, kind: 'bad' }
   }
   return { market, marketCurrency, dest, homeValue, home, usual, actual, vsHome, vsUsual }
 }

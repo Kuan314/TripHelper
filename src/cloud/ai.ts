@@ -5,7 +5,8 @@ import { initializeAppCheck, ReCaptchaEnterpriseProvider, type AppCheck } from '
 import { getFirebase, RECAPTCHA_SITE_KEY } from './firebase'
 import { AI_MODEL, buildAskPrompt, parseAiResponse, type AiMode, type ParsedAiResult } from './aiLogic'
 import { packingPrompt, parsePackingResponse, type PackingParseResult } from '../packing'
-import type { PackItem } from '../types'
+import type { PackItem, Trip } from '../types'
+import { parseReceipt, receiptPrompt, type ReceiptResult } from '../receipt'
 import { batchPrompt, parseBatch, parsePhotoResult, parseTranslation, photoPrompt, translatePrompt, type PhotoResult, type Translation } from '../translator'
 
 let appCheckInstance: AppCheck | undefined
@@ -80,4 +81,13 @@ export async function translateBatch(texts: string[], from: string, to: string):
 export async function groupPacking(items: PackItem[]): Promise<PackingParseResult> {
   const res = await jsonModel().generateContent(packingPrompt(items))
   return parsePackingResponse(res.response.text(), items)
+}
+
+/** Expenses: read a downscaled receipt photo. The result is only a draft for the user to review. */
+export async function scanReceipt(image: { mime: string; data: string }, trip: Pick<Trip, 'start' | 'end' | 'home' | 'currencies'>): Promise<ReceiptResult> {
+  const res = await jsonModel().generateContent([
+    { type: 'inlineData', inlineData: { mimeType: image.mime, data: image.data } },
+    receiptPrompt(trip),
+  ])
+  return parseReceipt(res.response.text(), trip)
 }

@@ -9,6 +9,7 @@ import { applyCategoryPatches, type CategoryPatch } from './packing'
 import { applyWrites } from './tripUpdate'
 import { getImage } from './imageStore'
 import { compressImage } from './imageCompress'
+import { receiptImageKey } from './receiptImages'
 import { canEditRole, dropTrips, pickTrips, tripOf, type Role } from './cloud/model'
 
 export function useStored<T>(key: string, init: () => T, check: (raw: string) => T = JSON.parse) {
@@ -128,14 +129,18 @@ export function useAppState() {
     const slice = pickTrips(localData, new Set([id]))
     if (!slice.trips.length) return false
     await api.createCloudTrip(cloud.user, slice, id)
-    // Upload the trip's booking screenshots too, compressed. Failures are reported, not fatal.
+    // Upload the trip's booking screenshots and receipt photos too, compressed. Failures are reported, not fatal.
     const failed: string[] = []
-    for (const b of slice.bookings.filter((x) => x.hasImage && !x.deletedAt)) {
+    const images = [
+      ...slice.bookings.filter((x) => x.hasImage && !x.deletedAt).map((b) => ({ key: b.id, title: b.title })),
+      ...slice.expenses.filter((x) => x.receipt?.hasImage && !x.deletedAt).map((e) => ({ key: receiptImageKey(e.id), title: e.title })),
+    ]
+    for (const b of images) {
       try {
-        const blob = await getImage(b.id)
+        const blob = await getImage(b.key)
         if (!blob) continue
         const img = await compressImage(blob)
-        await api.writeImage(id, b.id, img, cloud.user.uid)
+        await api.writeImage(id, b.key, img, cloud.user.uid)
       } catch { failed.push(b.title) }
     }
     if (failed.length) cloud.setError(`Trip moved, but these screenshots could not be shared: ${failed.join(', ')}. Edit the booking to add them again.`)

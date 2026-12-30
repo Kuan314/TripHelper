@@ -1,4 +1,4 @@
-import { COLLS, type Base, type BuyItem, type BuyPrices, type Coll, type Data } from './types'
+import { COLLS, type Base, type BuyItem, type BuyPrices, type Coll, type Data, type ExpenseReceipt } from './types'
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 
@@ -62,10 +62,20 @@ export function migrateData(input: unknown): Data {
     taxFree: !!b.taxFree, bought: !!b.bought, needsReceipt: !!b.needsReceipt, hasReceipt: !!b.hasReceipt, expenseId: str(b.expenseId),
     ...optionalPrices(b),
   }))
+  const cleanReceipt = (r: Record<string, unknown>): ExpenseReceipt => ({
+    items: (Array.isArray(r.items) ? r.items : []).filter(isObj).map((i) => ({
+      name: str(i.name), original: str(i.original), qty: num(i.qty, 1),
+      price: typeof i.price === 'number' && Number.isFinite(i.price) ? i.price : null,
+    })),
+    ...(typeof r.tax === 'number' && Number.isFinite(r.tax) ? { tax: r.tax } : {}),
+    hasImage: !!r.hasImage,
+  })
   out.expenses = scoped(out.expenses).map((e) => ({
     ...e, title: str(e.title), date: str(e.date), amount: num(e.amount), currency: str(e.currency, 'MYR'), homeAmount: num(e.homeAmount),
     paidBy: str(e.paidBy),
     shares: isObj(e.shares) ? Object.fromEntries(Object.entries(e.shares).filter(([, v]) => typeof v === 'number')) as Record<string, number> : {},
+    ...('note' in e ? { note: str(e.note) } : {}),
+    ...('receipt' in e ? { receipt: isObj(e.receipt) ? cleanReceipt(e.receipt) : undefined } : {}),
   }))
   out.bookings = scoped(out.bookings).map((b) => ({ ...b, title: str(b.title), code: str(b.code), note: str(b.note), hasImage: !!b.hasImage }))
   out.packing = scoped(out.packing).map((p) => ({ ...p, category: str(p.category, 'Other'), name: str(p.name), packed: !!p.packed }))

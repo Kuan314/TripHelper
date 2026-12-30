@@ -20,9 +20,12 @@ export interface BuyItem extends Scoped, BuyPrices {
   name: string; price: number; currency: string; qty: number; store: string; url: string
   taxFree: boolean; bought: boolean; needsReceipt: boolean; hasReceipt: boolean; expenseId: string
 }
+export interface ReceiptItem { name: string; original: string; qty: number; price: number | null }
+export interface ExpenseReceipt { items: ReceiptItem[]; tax?: number; hasImage: boolean }
 export interface Expense extends Scoped {
   title: string; date: string; amount: number; currency: string; homeAmount: number
   paidBy: string; shares: Record<string, number> // traveller id -> home currency
+  note?: string; receipt?: ExpenseReceipt
 }
 export interface Booking extends Scoped { title: string; code: string; note: string; hasImage: boolean }
 export interface PackItem extends Scoped { category: string; name: string; packed: boolean }

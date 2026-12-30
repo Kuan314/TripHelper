@@ -487,6 +487,15 @@ Tap **Ask AI** on **Today** or **Plan** to use the built-in AI assistant (powere
 - A floating **+** button on **Today** and **Money** opens a minimal sheet with the amount auto-focused, currency defaulting to the last used or local trip currency, payer defaulting to the last used traveller, optional note, and equal split across everyone (saves in ~2 taps).
 - **Money → Settle up** shows who owes whom in the home currency using the minimum number of transfers, alongside each traveller's paid, share, and net totals.
 
+### Scan receipts
+
+Tap **Scan receipt** in the **Quick expense** sheet or on **Money → Expenses** to take a photo with the back camera, or tap **Choose photo** to pick an existing image. The browser shrinks the photo and sends it to the same free Firebase AI Logic model as Ask AI. This requires Google sign-in and internet. Each scan counts as one AI request, and nothing is saved until you review the details and tap **Save expense**.
+
+- The merchant, final total paid, currency and date are filled in. Split and payer keep their usual defaults. Expand **Items** to see item names translated into English next to the original text, with quantities, prices and tax. The receipt note holds a short, editable summary.
+- A missing date, or a date outside the trip, defaults to today with a note. An unknown currency defaults to the trip's local currency. If the total cannot be read, enter it yourself; the other details are kept.
+- **Keep receipt photo** optionally attaches the compressed image. Local trips store it in IndexedDB on this device. Shared trips store it alongside booking screenshots in Firestore, so all members can see it. Untick it to save without the photo. Deleting the expense deletes its attached photo.
+- Viewers of shared trips cannot scan receipts.
+
 ### Bookings wallet
 
 - **Lists → Bookings** displays bookings as wallet cards sorted chronologically by linked stop date, with today's bookings highlighted and confirmation codes shown large and readable.

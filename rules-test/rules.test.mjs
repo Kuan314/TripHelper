@@ -248,3 +248,24 @@ describe('packing category updates', () => {
     }
   })
 })
+
+describe('receipt expenses and photos', () => {
+  const image = (uid = 'ed') => ({ bookingId: 'receipt-e1', mime: 'image/webp', data: 'AAAA', width: 10, height: 20, bytes: 3, updatedAt: 1, updatedBy: uid })
+  const receipt = { items: [{ name: 'Ramen', original: 'ラーメン', qty: 1, price: 1000 }], tax: 90, hasImage: true }
+  const expense = { coll: 'expenses', tripId: T, rec: { id: 'e1', tripId: T, title: 'Shop', date: '2027-01-02', amount: 1000, currency: 'JPY', homeAmount: 30, paidBy: 'p', shares: { p: 30 }, note: 'Ramen', receipt } }
+  const photo = (db) => doc(db, 'trips', T, 'images', 'receipt-e1')
+  it('editors save receipt expenses and photos that members can read', async () => {
+    await assertSucceeds(setDoc(rec(ed(), 'expenses__e1'), expense))
+    await assertSucceeds(setDoc(photo(ed()), image()))
+    await assertSucceeds(getDoc(photo(vi())))
+    await assertSucceeds(getDoc(rec(vi(), 'expenses__e1')))
+    await assertFails(getDoc(photo(stranger())))
+    await assertSucceeds(deleteDoc(photo(ed())))
+  })
+  it('viewers and strangers cannot add receipt expenses or photos', async () => {
+    for (const [db, uid] of [[vi(), 'vi'], [stranger(), 'stranger']]) {
+      await assertFails(setDoc(rec(db, 'expenses__e1'), expense))
+      await assertFails(setDoc(photo(db), image(uid)))
+    }
+  })
+})

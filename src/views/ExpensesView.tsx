@@ -5,6 +5,9 @@ import type { Expense } from '../types'
 import { ActionMenu, Meter, Sheet, onForm } from '../ui'
 import { settleMinimum } from '../settleUp'
 import { datesBetween, fmtDate, money, today } from '../utils'
+import { useReceiptImages } from '../receiptImages'
+import QuickExpenseSheet from './QuickExpenseSheet'
+import { ReceiptScanControls, SavedReceipt, useReceiptScan } from './ReceiptParts'
 
 export default function Expenses({
   addOpen,
@@ -15,6 +18,11 @@ export default function Expenses({
 }) {
   const { trip, of, save, remove, toHome, fmtHome, readOnly } = useApp()
   const [selected, setSelected] = useState<Expense | null>(null)
+  const [receiptFile, setReceiptFile] = useState<File>()
+  const receiptImages = useReceiptImages()
+  // Open the quick-add sheet as soon as a photo is chosen; that sheet reads the receipt.
+  const scanGate = useReceiptScan(() => undefined)
+  const pageScanner = { ...scanGate, scan: async (file: File) => { scanGate.setError(''); setReceiptFile(file) } }
   const people = of('travellers')
   const list = of('expenses').sort((a, b) => b.date.localeCompare(a.date))
   const total = list.reduce((n, e) => n + e.homeAmount, 0)
@@ -31,12 +39,15 @@ export default function Expenses({
   function deleteExpense(e: Expense) {
     if (confirm(`Delete “${e.title}”?`)) {
       remove('expenses', e.id)
+      if (e.receipt?.hasImage) void receiptImages.deleteReceiptImage(e.id)
       if (selected?.id === e.id) setSelected(null)
     }
   }
 
   return (
     <div className="grid gap-3">
+      {!readOnly && <ReceiptScanControls scanner={pageScanner} />}
+
       <div className="card grid gap-2.5">
         <Meter
           label="Trip budget"
@@ -104,6 +115,7 @@ export default function Expenses({
                   <p className="truncate font-semibold">{e.title}</p>
                   <p className="muted truncate text-xs">
                     {fmtDate(e.date)} · {money(e.amount, e.currency)} · {name(e.paidBy)} paid
+                    {e.receipt && ' · Receipt'}
                   </p>
                 </div>
                 <p className="shrink-0 font-semibold">{fmtHome(e.homeAmount)}</p>
@@ -165,8 +177,11 @@ export default function Expenses({
               </dd>
             </div>
           </dl>
+          {(selected.receipt || selected.note) && <div className="mt-3"><SavedReceipt key={selected.id} expense={selected} /></div>}
         </Sheet>
       )}
+
+      {!readOnly && receiptFile && <QuickExpenseSheet initialFile={receiptFile} onClose={() => setReceiptFile(undefined)} />}
 
       {addOpen && (
         <AddExpenseSheet

@@ -7,6 +7,7 @@ import { deleteImage, getImage, putImage } from './imageStore'
 import { compressImage } from './imageCompress'
 import { useApp } from './store'
 import { canEditRole } from './cloud/model'
+import { receiptImageKey } from './receiptImages'
 
 export function useBookingImages() {
   const app = useApp()
@@ -47,6 +48,7 @@ export function useScreenshotBackfill() {
   const canEdit = shared && canEditRole(app.cloud.roleOf(tripId!))
   const loaded = app.cloud.loaded
   const bookings = app.of('bookings')
+  const receipts = app.of('expenses').filter((e) => e.receipt?.hasImage)
   const busy = useRef(false)
   useEffect(() => {
     if (!tripId || !canEdit || !loaded || busy.current || backfilled.has(tripId) || !navigator.onLine) return
@@ -55,12 +57,16 @@ export function useScreenshotBackfill() {
     busy.current = true
     ;(async () => {
       try {
-        for (const b of bookings.filter((x) => x.hasImage)) {
-          const blob = await getImage(b.id).catch(() => undefined)
+        const keys = [
+          ...bookings.filter((x) => x.hasImage).map((b) => b.id),
+          ...receipts.map((e) => receiptImageKey(e.id)),
+        ]
+        for (const key of keys) {
+          const blob = await getImage(key).catch(() => undefined)
           if (!blob) continue
-          if (await api.hasImage(tripId, b.id)) continue
+          if (await api.hasImage(tripId, key)) continue
           const img = await compressImage(blob)
-          await api.writeImage(tripId, b.id, img, app.cloud.user?.uid ?? '')
+          await api.writeImage(tripId, key, img, app.cloud.user?.uid ?? '')
         }
         backfilled.add(tripId)
       } catch { /* try again next time */ } finally { busy.current = false }

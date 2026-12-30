@@ -220,7 +220,7 @@ export function useCloudState(local: Data) {
   const isCloud = (tripId: string | undefined) => !!tripId && cloudIds.has(tripId)
 
   /** Apply a local change to cloud trips: update state and send changed records to Firestore. */
-  function commitCloud(next: Data, touched: Set<string>) {
+  function commitCloud(next: Data, touched: Set<string>, packingCategoriesOnly = false) {
     const writable = new Set([...touched].filter((id) => cloudIds.has(id) && canEditRole(roles.get(id))))
     if (!writable.size || !mods.current) return
     const { api } = mods.current
@@ -239,7 +239,10 @@ export function useCloudState(local: Data) {
       }
     }
     for (const [tid, list] of changes) {
-      api.writeRecords(tid, list).catch((e) => setError(api.isPermissionError(e) ? 'You can only view this trip.' : 'Could not save to the shared trip.'))
+      const write = packingCategoriesOnly
+        ? api.writePackingCategories(tid, list.map((x) => x.rec))
+        : api.writeRecords(tid, list)
+      write.catch((e) => setError(api.isPermissionError(e) ? 'You can only view this trip.' : 'Could not save to the shared trip.'))
       const tripRec = list.find((x) => x.coll === 'trips')?.rec as { name?: string } | undefined
       const oldName = before.trips.find((t) => t.id === tid)?.name
       if (tripRec?.name !== undefined && tripRec.name !== oldName) api.renameCloudTrip(tid, tripRec.name).catch(() => undefined)

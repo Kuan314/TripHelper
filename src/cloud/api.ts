@@ -61,6 +61,21 @@ export async function writeRecords(tripId: string, changes: { coll: string; rec:
   }
 }
 
+/** Change only the category of existing packing items, preserving concurrent edits to other fields. */
+export async function writePackingCategories(tripId: string, records: { id: string }[]): Promise<void> {
+  const db = fs()
+  for (let i = 0; i < records.length; i += 450) {
+    const batch = writeBatch(db)
+    for (const r of records.slice(i, i + 450) as { id: string; category: string; updatedAt: number }[]) {
+      batch.update(doc(recordsCol(tripId), 'packing__' + r.id), {
+        'rec.category': r.category,
+        'rec.updatedAt': r.updatedAt,
+      })
+    }
+    await batch.commit()
+  }
+}
+
 export async function renameCloudTrip(tripId: string, name: string): Promise<void> {
   await updateDoc(tripRef(tripId), { name })
 }

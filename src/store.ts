@@ -5,6 +5,7 @@ import { COLLS, type Base, type Coll, type Data, type Rates, type Trip } from '.
 import { convert, money, uid } from './utils'
 import { useCloudState } from './cloud/cloudState'
 import { appendRecords } from './tripFile'
+import { applyCategoryPatches, type CategoryPatch } from './packing'
 import { applyWrites } from './tripUpdate'
 import { getImage } from './imageStore'
 import { compressImage } from './imageCompress'
@@ -149,12 +150,24 @@ export function useAppState() {
     commit((d) => applyWrites(d, writes))
   }
 
+  /** Grouping and undo: change only categories of existing packing items, keeping their order. */
+  function setPackingCategories(id: string, patches: CategoryPatch[]): boolean {
+    if (!patches.length || !canWrite(id)) return false
+    if (cloud.isCloud(id)) {
+      if (!cloud.api()) { cloud.setError('Sharing is still loading. Try again in a moment.'); return false }
+      cloud.commitCloud({ ...data, packing: applyCategoryPatches(data.packing, id, patches, Date.now()) }, new Set([id]), true)
+    } else {
+      setLocalData((d) => ({ ...d, packing: applyCategoryPatches(d.packing, id, patches, Date.now()) }))
+    }
+    return true
+  }
+
   const remove = (c: Coll, id: string) => save(c, { id, deletedAt: Date.now() })
 
   const toHome = (n: number, from: string) => convert(n, from, home, rates.base === home ? rates : { base: home, values: {}, fetchedAt: 0 })
   const fmtHome = (n: number) => (Number.isFinite(n) ? money(n, home) : 'no rate yet')
 
-  return { data, localData, setData, cloud, roleOf, tripRole, readOnly, trip, trips, setTripId, of, save, remove, writeRecords, addTrips, uploadTrip, rates, refreshRates, rateError, home, toHome, fmtHome }
+  return { data, localData, setData, cloud, roleOf, tripRole, readOnly, trip, trips, setTripId, of, save, remove, setPackingCategories, writeRecords, addTrips, uploadTrip, rates, refreshRates, rateError, home, toHome, fmtHome }
 }
 export type App = ReturnType<typeof useAppState>
 export const AppContext = createContext<App>(null!)

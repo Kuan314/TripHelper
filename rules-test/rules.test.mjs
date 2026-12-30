@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing'
 import { doc, setDoc, updateDoc, deleteDoc, getDoc, getDocs, collection, writeBatch } from 'firebase/firestore'
 
@@ -221,5 +221,30 @@ describe('booking screenshots', () => {
     await updateDoc(doc(owner(), 'trips', T), { deleted: true })
     await assertFails(getDoc(iref(ed())))
     await assertFails(setDoc(iref(ed(), 'b2'), img('ed', { bookingId: 'b2' })))
+  })
+})
+
+describe('packing category updates', () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'trips', T, 'records', 'packing__p1'), {
+        coll: 'packing', tripId: T, rec: { id: 'p1', tripId: T, name: 'Passport', category: 'Other', packed: true, updatedAt: 1 },
+      })
+    })
+  })
+  const packing = (db) => doc(db, 'trips', T, 'records', 'packing__p1')
+
+  it('owner and editor regroup and undo packing items, keeping packed state', async () => {
+    await assertSucceeds(updateDoc(packing(ed()), { 'rec.category': 'Documents & money', 'rec.updatedAt': 2 }))
+    expect((await getDoc(packing(owner()))).data().rec).toEqual({
+      id: 'p1', tripId: T, name: 'Passport', category: 'Documents & money', packed: true, updatedAt: 2,
+    })
+    await assertSucceeds(updateDoc(packing(owner()), { 'rec.category': 'Other', 'rec.updatedAt': 3 }))
+  })
+
+  it('viewers, strangers and signed-out users cannot regroup packing items', async () => {
+    for (const db of [vi(), stranger(), anon()]) {
+      await assertFails(updateDoc(packing(db), { 'rec.category': 'Documents & money', 'rec.updatedAt': 2 }))
+    }
   })
 })

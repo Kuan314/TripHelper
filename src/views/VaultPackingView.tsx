@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { CopyIcon, PlusIcon } from '../icons'
+import { ChevronDownIcon, CopyIcon, PlusIcon } from '../icons'
+import PackingGrouping from './PackingGrouping'
+import { PACKING_CATEGORIES, suggestPackingCategory } from '../packing'
 import { useBookingImages } from '../bookingImages'
 import { useApp } from '../store'
 import type { Booking } from '../types'
@@ -24,6 +26,7 @@ export default function VaultPacking({
   const [addBookingOpen, setAddBookingOpen] = useState(false)
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null)
   const [addPackingOpen, setAddPackingOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState<string[]>([])
 
   const bookings = of('bookings')
   const walletBookings = sortBookingsByDate(bookings, of('days'), of('stops'), today())
@@ -39,7 +42,7 @@ export default function VaultPacking({
   }
 
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-1 gap-3">
       <PageHeader
         title="Lists"
         action={
@@ -191,6 +194,8 @@ export default function VaultPacking({
             />}
           </div>
 
+          {trip && <PackingGrouping key={trip.id} />}
+
           {categories.length === 0 ? (
             <div className="card py-6 text-center">
               <p className="muted">No packing items yet.</p>
@@ -201,12 +206,26 @@ export default function VaultPacking({
             )}
             </div>
           ) : (
-            categories.map((c) => (
-              <div key={c} className="card !p-0">
-                <p className="border-b border-stone-200 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-stone-500 dark:border-stone-800 dark:text-stone-400">
-                  {c}
-                </p>
-                <div className="divide-y divide-stone-200 dark:divide-stone-800">
+            categories.map((c, index) => {
+                const items = packing.filter((p) => p.category === c)
+                const key = JSON.stringify([trip?.id ?? '', c])
+                const isCollapsed = collapsed.includes(key)
+                return (
+              <div key={c} className="card min-w-0 !p-0">
+                <button
+                  type="button"
+                  className={'flex min-h-11 w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-stone-600 hover:bg-stone-50 dark:text-stone-300 dark:hover:bg-stone-800 ' + (isCollapsed ? 'rounded-2xl ' : 'rounded-t-2xl border-b border-stone-200 dark:border-stone-800')}
+                  aria-expanded={!isCollapsed}
+                  aria-controls={'packing-group-' + index}
+                  onClick={() => setCollapsed((cur) => cur.includes(key) ? cur.filter((k) => k !== key) : [...cur, key])}
+                >
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{c || 'Uncategorized'}</span>
+                  <span className="flex shrink-0 items-center gap-1.5 font-medium normal-case tracking-normal text-stone-500 dark:text-stone-400">
+                    {items.filter((p) => p.packed).length}/{items.length} packed
+                    <ChevronDownIcon className={'h-4 w-4 transition-transform ' + (isCollapsed ? '-rotate-90' : '')} />
+                  </span>
+                </button>
+                <div id={'packing-group-' + index} hidden={isCollapsed} className="divide-y divide-stone-200 dark:divide-stone-800">
                   {packing
                     .filter((p) => p.category === c)
                     .map((p) => (
@@ -241,7 +260,8 @@ export default function VaultPacking({
                     ))}
                 </div>
               </div>
-            ))
+            )
+            })
           )}
         </>
       )}
@@ -295,46 +315,98 @@ export default function VaultPacking({
         />
       )}
 
-      {addPackingOpen && (
-        <Sheet
-          title="Add packing item"
-          onClose={() => setAddPackingOpen(false)}
-          footer={
-            <button type="submit" form="add-packing-form" className="btn btn-primary w-full">
-              Add item
-            </button>
-          }
-        >
-          <form
-            id="add-packing-form"
-            className="grid gap-3"
-            onSubmit={onForm((v) => {
-              save('packing', {
-                tripId: trip!.id,
-                name: v.name,
-                category: v.category.trim() || 'Other',
-                packed: false,
-              })
-              setAddPackingOpen(false)
-            })}
-          >
-            <label className="grid gap-1 text-sm font-medium">
-              Item
-              <input className="field" name="name" placeholder="e.g. Power bank" required />
-            </label>
-            <label className="grid gap-1 text-sm font-medium">
-              Category
-              <input className="field" name="category" list="packing-categories" placeholder="e.g. Electronics" />
-              <datalist id="packing-categories">
-                {categories.map((c) => <option key={c} value={c} />)}
-              </datalist>
-            </label>
-          </form>
-        </Sheet>
+      {addPackingOpen && !readOnly && (
+        <AddPackingSheet categories={categories} onClose={() => setAddPackingOpen(false)} />
       )}
 
       {preview && <BookingPreview id={preview} onClose={() => setPreview('')} />}
     </div>
+  )
+}
+
+function AddPackingSheet({ categories, onClose }: { categories: string[]; onClose: () => void }) {
+  const { trip, save, readOnly } = useApp()
+  const [name, setName] = useState('')
+  // null means use the instant local suggestion; a string is the user's own choice.
+  const [chosen, setChosen] = useState<string | null>(null)
+  const suggested = suggestPackingCategory(name)
+  const category = chosen ?? (name.trim() ? suggested : '')
+  const options = [...new Set([...categories.filter(Boolean), ...PACKING_CATEGORIES])]
+
+  return (
+    <Sheet
+      title="Add packing item"
+      onClose={onClose}
+      footer={
+        <button type="submit" form="add-packing-form" className="btn btn-primary w-full" disabled={readOnly || !name.trim()}>
+          Add item
+        </button>
+      }
+    >
+      <form
+        id="add-packing-form"
+        className="grid gap-3"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!trip || readOnly || !name.trim()) return
+          save('packing', {
+            tripId: trip.id,
+            name,
+            category: (chosen ?? '').trim() || suggestPackingCategory(name),
+            packed: false,
+          })
+          onClose()
+        }}
+      >
+        <label className="grid gap-1 text-sm font-medium">
+          Item
+          <input className="field" name="name" placeholder="e.g. Power bank" required value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <div className="grid gap-1.5">
+          <label className="grid gap-1 text-sm font-medium">
+            Category
+            <input
+              className="field"
+              name="category"
+              list="packing-categories"
+              placeholder="Suggested as you type"
+              value={category}
+              onChange={(e) => setChosen(e.target.value)}
+            />
+            <datalist id="packing-categories">
+              {options.map((c) => <option key={c} value={c} />)}
+            </datalist>
+          </label>
+          {name.trim() && (
+            <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-stone-500 dark:text-stone-400" aria-live="polite">
+              {chosen === null || !chosen.trim() ? (
+                <span>Suggested: {suggested}. Works offline.</span>
+              ) : (
+                <>
+                  <span>Your category</span>
+                  <button type="button" className="min-h-8 text-rose-700 underline dark:text-rose-400" onClick={() => setChosen(null)}>
+                    Use suggestion ({suggested})
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+          <div className="flex flex-wrap gap-1.5 py-1" aria-label="Choose a category">
+            {PACKING_CATEGORIES.map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-pressed={category === c}
+                className={'chip !px-2.5 !py-1 text-xs ' + (category === c ? 'chip-active' : '')}
+                onClick={() => setChosen(c)}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+        </div>
+      </form>
+    </Sheet>
   )
 }
 

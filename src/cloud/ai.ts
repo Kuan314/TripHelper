@@ -4,6 +4,8 @@ import { getAI, getGenerativeModel, GoogleAIBackend } from 'firebase/ai'
 import { initializeAppCheck, ReCaptchaEnterpriseProvider, type AppCheck } from 'firebase/app-check'
 import { getFirebase, RECAPTCHA_SITE_KEY } from './firebase'
 import { AI_MODEL, buildAskPrompt, parseAiResponse, type AiMode, type ParsedAiResult } from './aiLogic'
+import { packingPrompt, parsePackingResponse, type PackingParseResult } from '../packing'
+import type { PackItem } from '../types'
 import { batchPrompt, parseBatch, parsePhotoResult, parseTranslation, photoPrompt, translatePrompt, type PhotoResult, type Translation } from '../translator'
 
 let appCheckInstance: AppCheck | undefined
@@ -72,4 +74,10 @@ export async function translateBatch(texts: string[], from: string, to: string):
   const parsed = parseBatch(res.response.text(), texts.length, to)
   if (!parsed) throw new Error('Could not translate all phrases. Try again.')
   return parsed
+}
+
+/** Packing: suggest a category for each item. */
+export async function groupPacking(items: PackItem[]): Promise<PackingParseResult> {
+  const res = await jsonModel().generateContent(packingPrompt(items))
+  return parsePackingResponse(res.response.text(), items)
 }

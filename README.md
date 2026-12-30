@@ -499,6 +499,16 @@ Tap **Ask AI** on **Today** or **Plan** to use the built-in AI assistant (powere
 - Forecasts cover 16 days ahead; days further out show “Forecast not yet available.”
 - When rain probability is 60% or higher, a rain hint links to that day's rain backup plan. Manual weather notes on a day still override automatic weather.
 
+### Packing list
+
+Open **Lists → Packing**. Items are grouped by category under collapsible headers, each showing how many items in that group are packed.
+
+- **Auto group with AI:** uses the same free, lazy-loaded Firebase AI Logic model as Ask AI. It sends only the packing item names and current categories (with item ids) and suggests one of: Documents & money, Clothes, Toiletries, Electronics, Health & medicine, Travel gear, Snacks, Other. The AI can keep an existing custom category when it fits.
+- **Preview:** review the moves grouped by new category, untick any you don't want, then tap **Apply**. Only categories change; items keep their ids, packed state and order. Items deleted, renamed or moved by someone else since the preview are skipped.
+- **Undo:** restores the categories from the last grouping on this device. Items that were deleted or moved to another category afterwards are left alone.
+- **New items:** as you type an item name, the app instantly suggests a category using a built-in keyword list (English, Malay, Chinese, Japanese and some Korean). This works offline without signing in and makes no AI call. Choose another category or type your own to override it. Unrecognized items go to Other.
+- **Access:** AI grouping needs Google sign-in and internet, and counts toward the same free AI limits. It works for local and shared trips. Only the owner and editors of a shared trip can group, apply or undo; viewers can still open and close category groups.
+
 ### Translator
 
 Open **Translate** next to **Ask AI** on **Today**, or go to **Lists → Translate**.

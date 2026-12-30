@@ -5,6 +5,7 @@ import { COLLS, type Base, type Coll, type Data, type Rates, type Trip } from '.
 import { convert, money, uid } from './utils'
 import { useCloudState } from './cloud/cloudState'
 import { appendRecords } from './tripFile'
+import { applyWrites } from './tripUpdate'
 import { getImage } from './imageStore'
 import { compressImage } from './imageCompress'
 import { canEditRole, dropTrips, pickTrips, tripOf, type Role } from './cloud/model'
@@ -142,12 +143,18 @@ export function useAppState() {
     return true
   }
 
+  /** Write records produced by "Update this trip from AI" or a restore (local or cloud trip). */
+  function writeRecords(tripId: string, writes: { coll: Coll; rec: Base }[]) {
+    if (!canWrite(tripId) || !writes.length) return
+    commit((d) => applyWrites(d, writes))
+  }
+
   const remove = (c: Coll, id: string) => save(c, { id, deletedAt: Date.now() })
 
   const toHome = (n: number, from: string) => convert(n, from, home, rates.base === home ? rates : { base: home, values: {}, fetchedAt: 0 })
   const fmtHome = (n: number) => (Number.isFinite(n) ? money(n, home) : 'no rate yet')
 
-  return { data, localData, setData, cloud, roleOf, tripRole, readOnly, trip, trips, setTripId, of, save, remove, addTrips, uploadTrip, rates, refreshRates, rateError, home, toHome, fmtHome }
+  return { data, localData, setData, cloud, roleOf, tripRole, readOnly, trip, trips, setTripId, of, save, remove, writeRecords, addTrips, uploadTrip, rates, refreshRates, rateError, home, toHome, fmtHome }
 }
 export type App = ReturnType<typeof useAppState>
 export const AppContext = createContext<App>(null!)

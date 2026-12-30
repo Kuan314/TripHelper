@@ -1,11 +1,8 @@
-import { useState } from 'react'
 import { seed } from '../seed'
 import { useApp, useStored } from '../store'
-import { driveSync, merge, parseFile } from '../sync'
-import type { Data } from '../types'
-import { appendRecords, exportTripFile, parseTripText, tripFileToRecords } from '../tripFile'
-import { ActionMenu, PageHeader, SegmentedControl, Sheet, onForm } from '../ui'
-import { today } from '../utils'
+import { exportTripFile } from '../tripFile'
+import { ActionMenu, PageHeader, SegmentedControl, onForm } from '../ui'
+import UpdateTrip from './UpdateTrip'
 import SharingPanel from './SharingPanel'
 
 function download(name: string, body: string, type: string) {
@@ -26,23 +23,7 @@ export default function Settings({
   const app = useApp()
   const readOnly = app.readOnly
   const { tripRole, cloud } = app
-  const { data, localData, setData, trip, of, save, remove, setTripId, addTrips } = app
-  const [clientId, setClientId] = useStored('th.clientId', () => '')
-  const [pending, setPending] = useState<Data>()
-  const [newTrips, setNewTrips] = useState<Data[]>()
-  const [status, setStatus] = useState('')
-  const diff = pending && merge(data, pending).diff
-
-  async function drive(mode: 'push' | 'pull' | 'merge') {
-    setStatus('Working…')
-    try {
-      const result = await driveSync(clientId.trim(), mode, localData)
-      if (mode === 'pull') setPending(result)
-      else setData((d) => merge(d, result).data)
-      setStatus('Done.')
-    } catch (e) { setStatus(e instanceof Error ? e.message : 'Sync failed') }
-  }
-
+  const { data, trip, of, save, remove } = app
   return (
     <div className="grid gap-4">
       <PageHeader title="Settings" />
@@ -138,84 +119,10 @@ export default function Settings({
               <span className="muted text-xs">.json</span>
             </button>
           )}
-          <button
-            type="button"
-            className="btn w-full justify-between"
-            onClick={() => download(`triphelper-${today()}.json`, JSON.stringify(data, null, 2), 'application/json')}
-          >
-            <span>Back up all trips</span>
-            <span className="muted text-xs">.json</span>
-          </button>
         </div>
 
-        <label className="grid gap-1 border-t border-stone-200 pt-3 text-sm font-medium dark:border-stone-800">
-          Import & merge file
-          <input
-            className="field text-sm"
-            type="file"
-            accept=".json"
-            onChange={async (e) => {
-              const input = e.target
-              const file = input.files?.[0]
-              if (!file) return
-              try {
-                const text = await file.text()
-                try {
-                  setPending(parseFile(text))
-                  setNewTrips(undefined)
-                } catch (err) {
-                  // Not a backup: maybe a single-trip file (e.g. from the AI prompt). Offer to add it as a new trip.
-                  const r = parseTripText(text)
-                  if (!r?.ok) throw err
-                  setPending(undefined)
-                  setNewTrips(r.trips.map((t) => tripFileToRecords(t.file, app.toHome).data))
-                }
-                setStatus('')
-              } catch (err) { setStatus(err instanceof Error ? err.message : 'Bad file') }
-              input.value = ''
-            }}
-          />
-        </label>
+        {trip && <UpdateTrip />}
       </section>
-
-      <section className="card grid gap-3" aria-label="Google Drive">
-        <h2 className="text-base font-semibold">Google Drive</h2>
-        <label className="grid gap-1 text-sm font-medium">
-          OAuth 2.0 Web Client ID
-          <input
-            className="field"
-            placeholder="Optional — paste client ID"
-            value={clientId}
-            onChange={(e) => setClientId(e.target.value)}
-          />
-        </label>
-        <button
-          type="button"
-          className="btn btn-primary w-full"
-          disabled={!clientId.trim()}
-          onClick={() => drive('merge')}
-        >
-          Sync
-        </button>
-        <details className="border-t border-stone-200 pt-2 dark:border-stone-800">
-          <summary className="cursor-pointer text-sm font-medium text-stone-600 dark:text-stone-400">
-            Advanced
-          </summary>
-          <div className="mt-2.5 grid gap-2">
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" className="btn" disabled={!clientId.trim()} onClick={() => drive('push')}>
-                Push
-              </button>
-              <button type="button" className="btn" disabled={!clientId.trim()} onClick={() => drive('pull')}>
-                Pull
-              </button>
-            </div>
-            <p className="muted text-xs">Push overwrites the Drive file with this device’s data.</p>
-          </div>
-        </details>
-      </section>
-
-      {status && <p role="status" className="card text-sm font-medium">{status}</p>}
 
       <section className="card grid gap-3" aria-label="Appearance">
         <h2 className="text-base font-semibold">Appearance</h2>
@@ -287,53 +194,6 @@ export default function Settings({
         </button>
       </section>
 
-      {newTrips && (
-        <Sheet
-          title="Add as new trip?"
-          onClose={() => setNewTrips(undefined)}
-          footer={
-            <button
-              type="button"
-              className="btn btn-primary w-full"
-              onClick={() => {
-                void addTrips(newTrips.reduce(appendRecords, { version: 1, trips: [], travellers: [], days: [], stops: [], buys: [], expenses: [], bookings: [], packing: [] }))
-                setTripId(newTrips[0].trips[0].id)
-                setNewTrips(undefined)
-                setStatus('Trip added.')
-              }}
-            >
-              Add as new trip
-            </button>
-          }
-        >
-          <p className="font-semibold">{newTrips.map((d) => d.trips[0].name).join(', ')}</p>
-          <p className="muted mt-1">
-            This is a trip file, not a backup. It will be added as {newTrips.length > 1 ? 'new trips' : 'a new trip'}; existing trips are not changed.
-          </p>
-        </Sheet>
-      )}
-
-      {pending && diff && (
-        <Sheet
-          title="Review changes"
-          onClose={() => setPending(undefined)}
-          footer={
-            <button
-              type="button"
-              className="btn btn-primary w-full"
-              onClick={() => {
-                setData((d) => merge(d, pending).data)
-                setPending(undefined)
-                setStatus('Merged.')
-              }}
-            >
-              Apply merge
-            </button>
-          }
-        >
-          <p>{diff.added} added · {diff.updated} updated · {diff.deleted} deleted</p>
-        </Sheet>
-      )}
     </div>
   )
 }

@@ -12,16 +12,13 @@ Offline-first trip planner PWA (React, Vite, TypeScript, Tailwind). Ships with a
 ## Features
 
 Overview, daily itinerary, buy list with Tax-Free estimate, currency converter with offline-cached rates,
-expenses and splits, booking vault, packing list, JSON merge and optional Google Drive sync.
+expenses and splits, booking vault, packing list, JSON import, AI trip updates, and optional shared trips.
 
 ## Notes
 
-- Data is stored in the browser. Export a backup now and then.
+- Data is stored in the browser, or in your account for shared trips. Export a trip now and then with **Share this trip**.
 - Booking screenshots of trips saved on this device stay on that device. Screenshots of shared trips are shared with the trip members (see below).
-- Merge is last-write-wins per record, based on each device's clock.
 - Tax-Free figures are estimates. The buy list removes the 10% tax from a tax-inclusive price (about 9.1%). Check Japan's current refund rules before you travel.
-- Drive sync uses the `drive.file` scope, so it sees only files this app created for the signed-in account.
-  For two people with different Google accounts, use file export/import.
 - Exchange rates: https://www.exchangerate-api.com. All conversions use these rates (cached for offline use).
 - The FX page lists your home currency and all added currencies together. Tap any currency and use the keypad to enter an amount such as `1200 + 850 × 2` (× and ÷ are calculated before + and −); every currency updates as you type. **C** clears the input and **=** finishes the calculation. **Refresh** at the top right updates the rates; offline, the saved rates are used.
 - The Buy page compares each item's price with buying it in Malaysia (MYR) or Singapore (SGD), which you can choose, and with its usual price in the destination country. Switching between Malaysia and Singapore changes the comparison for every item and keeps any prices saved for either market. Add these prices when adding an item or with **Add prices** on an existing item. Comparison prices are per item.
@@ -263,9 +260,8 @@ Tap **+ Trip → Import JSON / AI**. Paste the JSON or upload a `.json` file, pr
 - Every import gets new ids, so it always becomes a new trip and never overwrites an existing one.
 - Old all-trips backup files can be imported here too; each trip in them is added as a new trip.
 
-**Settings → Export this trip .json** writes the current trip in this same format, so exported files can be imported again.
-**Export backup .json** and **Import & Merge** keep the old all-trips backup format for syncing between devices.
-Settings → Import & Merge also accepts a trip file and offers to add it as a new trip.
+**More → Share and backup → Share this trip** writes the current trip in this same format, so exported files can be imported again as a new trip.
+The old all-trips backup export and the Import & merge option in Settings were removed. Old all-trips backup files can still be imported with **+ Trip → Import JSON / AI**, which adds each trip as a new trip.
 
 ### Existing data
 
@@ -434,7 +430,6 @@ Notes:
 - When a trip on this device is moved to the account, its existing screenshots are compressed and uploaded too. If one fails, the app says which booking was affected.
 - Shared trips created before screenshot sharing: when the owner or an editor opens the app on the device that holds a screenshot, and the trip has no shared copy of it yet, that screenshot is uploaded automatically.
 - Limits: Firestore documents must be under 1 MB. The rules accept a screenshot of up to 900,000 base64 characters (about 675 KB of image data). Screenshots are normally about 300 KB or less (about 400 KB as base64). Very detailed photos may stay a little above 300 KB if they cannot be reduced further, but still within the limit. Deleting a booking also deletes its shared screenshot. Deleting a shared trip only marks the trip as deleted; its screenshot documents stay stored but can no longer be read by anyone.
-- Google Drive sync and backup merge work on trips saved on this device only.
 - The Firebase web config in `src/cloud/firebase.ts` is public by design. Access is controlled by `firestore.rules`.
 - The Firebase SDK is loaded only when sharing is used (after signing in, or when an invite link is opened).
 
@@ -455,3 +450,18 @@ Deploy the rules after changing them: paste `firestore.rules` into Firebase cons
 Test the rules with the Firestore emulator (needs Java 21 or newer):
 
     npm run test:rules
+
+## Update this trip from AI
+
+**More → Share and backup → Update this trip from AI** updates the current trip in place, instead of creating a new one.
+
+1. Tap **Copy for AI**. This copies instructions plus the current trip as schema v2 JSON.
+2. Paste it into ChatGPT, Claude, Gemini, Grok or another AI, and write your changes at the end, e.g. “flight moved to 9am” or “add day 3 dinner at Ichiran 19:00”. The AI replies with the complete updated trip.
+3. Paste the reply into **AI result**, or upload the `.json` file, and tap **Check update**. Code fences and surrounding text are ignored, and errors name the field.
+4. The preview lists what will be added, changed and removed, grouped by trip details, days and stops, bookings, buy list, expenses, packing and travellers.
+   - **Remove items not in the AI result** is ticked by default. Untick it to keep items the AI left out.
+   - **Also remove expenses not in the AI result** is off by default, so logged expenses are kept unless you tick it.
+5. Tap **Apply to this trip**. Items are matched to existing records so their ids stay the same: days by date; stops by title and time on the same day, then title on the same day, then title and time on another day, then title anywhere; bookings, buy items, packing items and travellers by title or name; expenses by title and date, then title. Booking screenshots stay attached to bookings that still match.
+6. Before applying, the trip is saved on this device. **Restore previous version** puts it back.
+
+This works for shared trips too: the changes are written record by record and sync live to other members. Viewers cannot use it. The saved previous version is kept only on the device that applied the update.

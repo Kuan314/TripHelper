@@ -98,3 +98,30 @@ ${JSON.stringify(PROMPT_EXAMPLE, null, 2)}
 MY ITINERARY
 <paste your pre-planned itinerary here>
 `
+
+/** Prompt for updating an existing trip: instructions, then the current trip as schema v2 JSON. */
+export function updatePrompt(tripJson: string): string {
+  return `You update a trip for the TripHelper app. Below is my CURRENT trip as JSON, then my CHANGES. Reply with ONE JSON object only: the COMPLETE updated trip in the same format.
+
+OUTPUT RULES
+- Reply with JSON only: no markdown code fences (\`\`\`), no comments, no explanations before or after.
+- Return the whole trip, including everything that did not change. Keep "schemaVersion": ${TRIP_SCHEMA_VERSION} and the same structure and keys as the current trip.
+- Keep existing titles, names and dates exactly as they are unless my changes say otherwise. The app matches items by them (days by date, stops by title and time, everything else by title or name), so renaming an item makes it look like a new one.
+- To remove something, leave it out of the result. Only leave out things my changes ask to remove.
+- Do not add keys that are not in the current trip. Do not include ids.
+- Keep values the app saved for items that stay, such as booking codes and notes, "bought", "packed", receipt flags, comparison prices (homePrice, homeMarket, otherHomePrice, usualPrice, usualCurrency) and expense "paidBy" and "shares".
+- If the trip dates change, include one day for every date from startDate to endDate, in order.
+
+FORMAT RULES
+- Dates: YYYY-MM-DD. Times: 24-hour HH:MM, or "" if there is no time.
+- Currencies: 3-letter uppercase codes (MYR, JPY, SGD...). Money and quantities: plain numbers.
+- A stop's "booking" is optional and must exactly match a bookings[].title.
+- Expense "paidBy" and every key in "shares" must be a name from "travellers".
+
+CURRENT TRIP
+${tripJson.trim()}
+
+MY CHANGES
+<write what changed or what to add here, e.g. "flight moved to 9am" or "add day 3 dinner at Ichiran 19:00">
+`
+}

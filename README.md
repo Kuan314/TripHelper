@@ -17,7 +17,7 @@ expenses and splits, booking vault, packing list, JSON merge and optional Google
 ## Notes
 
 - Data is stored in the browser. Export a backup now and then.
-- Booking screenshots stay on the device that added them.
+- Booking screenshots of trips saved on this device stay on that device. Screenshots of shared trips are shared with the trip members (see below).
 - Merge is last-write-wins per record, based on each device's clock.
 - Tax-Free figures are estimates. The buy list removes the 10% tax from a tax-inclusive price (about 9.1%). Check Japan's current refund rules before you travel.
 - Drive sync uses the `drive.file` scope, so it sees only files this app created for the signed-in account.
@@ -430,7 +430,10 @@ Notes:
 - Anyone who signs in can create their own private trips and invite others. All shared trips use the free Firebase Spark allowance of the `triphelper-b1fc3` project.
 - Signing out hides shared trips on that device until the next sign-in. Trips saved only on the device are not affected.
 - Each record of a trip is one Firestore document, so two people editing different items do not overwrite each other. If two people edit the same item, the last write wins.
-- Booking screenshots stay on the device that added them and are not shared.
+- Booking screenshots of shared trips are shared with the trip members. In the browser they are resized to a 1600px long edge (smaller if needed) and saved as WebP or JPEG, lowering the quality until the image is about 300 KB or less. Each screenshot is stored as its own document at `trips/{tripId}/images/{bookingId}`, so booking records stay small. Members see screenshots live, and they are cached for offline use. The owner and editors can add, replace or delete them; viewers can only see them. A copy is also kept on the device that added the screenshot.
+- When a trip on this device is moved to the account, its existing screenshots are compressed and uploaded too. If one fails, the app says which booking was affected.
+- Shared trips created before screenshot sharing: when the owner or an editor opens the app on the device that holds a screenshot, and the trip has no shared copy of it yet, that screenshot is uploaded automatically.
+- Limits: Firestore documents must be under 1 MB. The rules accept a screenshot of up to 900,000 base64 characters (about 675 KB of image data). Screenshots are normally about 300 KB or less (about 400 KB as base64). Very detailed photos may stay a little above 300 KB if they cannot be reduced further, but still within the limit. Deleting a booking also deletes its shared screenshot. Deleting a shared trip only marks the trip as deleted; its screenshot documents stay stored but can no longer be read by anyone.
 - Google Drive sync and backup merge work on trips saved on this device only.
 - The Firebase web config in `src/cloud/firebase.ts` is public by design. Access is controlled by `firestore.rules`.
 - The Firebase SDK is loaded only when sharing is used (after signing in, or when an invite link is opened).

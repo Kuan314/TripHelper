@@ -159,6 +159,34 @@ export function watchInvites(tripId: string, cb: (m: Invite[]) => void, onError:
   })), onError)
 }
 
+/* ---------- Booking screenshots (trips/{tripId}/images/{bookingId}) ---------- */
+
+export interface StoredImage { mime: 'image/jpeg' | 'image/webp'; data: string; width: number; height: number; bytes: number }
+const imageRef = (tripId: string, bookingId: string) => doc(fs(), 'trips', tripId, 'images', bookingId)
+
+export async function writeImage(tripId: string, bookingId: string, img: StoredImage, uid: string): Promise<void> {
+  await setDoc(imageRef(tripId, bookingId), {
+    bookingId, mime: img.mime, data: img.data, width: img.width, height: img.height, bytes: img.bytes, updatedAt: Date.now(), updatedBy: uid,
+  })
+}
+
+export async function deleteImage(tripId: string, bookingId: string): Promise<void> {
+  await deleteDoc(imageRef(tripId, bookingId))
+}
+
+export async function hasImage(tripId: string, bookingId: string): Promise<boolean> {
+  return (await getDoc(imageRef(tripId, bookingId))).exists()
+}
+
+export function watchImage(tripId: string, bookingId: string, cb: (img: StoredImage | null) => void, onError: (e: unknown) => void): Unsubscribe {
+  return onSnapshot(imageRef(tripId, bookingId), (s) => {
+    if (!s.exists()) return cb(null)
+    const d = s.data()
+    if (typeof d.data !== 'string') return cb(null)
+    cb({ mime: d.mime === 'image/webp' ? 'image/webp' : 'image/jpeg', data: d.data, width: Number(d.width ?? 0), height: Number(d.height ?? 0), bytes: Number(d.bytes ?? 0) })
+  }, onError)
+}
+
 /** One-off read of a trip's records (used to copy a shared trip). */
 export async function readRecords(tripId: string): Promise<Data> {
   const s = await getDocs(recordsCol(tripId))

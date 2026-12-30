@@ -121,6 +121,22 @@ service cloud.firestore {
           || (signedIn() && request.auth.uid == uid && resource.data.role != 'owner');
       }
 
+      // Booking screenshots, compressed in the browser. data is base64 text.
+      match /images/{bookingId} {
+        allow read: if isMember(tripId) && tripAlive(tripId);
+        allow create, update: if canEdit(tripId) && tripAlive(tripId)
+          && request.resource.data.keys().hasOnly(['bookingId', 'mime', 'data', 'width', 'height', 'bytes', 'updatedAt', 'updatedBy'])
+          && request.resource.data.keys().hasAll(['bookingId', 'mime', 'data', 'updatedAt', 'updatedBy'])
+          && request.resource.data.bookingId == bookingId
+          && request.resource.data.mime in ['image/jpeg', 'image/webp']
+          && request.resource.data.data is string
+          && request.resource.data.data.size() > 0
+          && request.resource.data.data.size() <= 900000
+          && request.resource.data.updatedBy == request.auth.uid
+          && request.resource.data.updatedAt is number;
+        allow delete: if canEdit(tripId);
+      }
+
       match /invites/{token} {
         // Anyone signed in who knows the token can check the invite (the token is the secret).
         allow get: if signedIn();

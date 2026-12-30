@@ -5,6 +5,8 @@ import { COLLS, type Base, type Coll, type Data, type Rates, type Trip } from '.
 import { convert, money, uid } from './utils'
 import { useCloudState } from './cloud/cloudState'
 import { appendRecords } from './tripFile'
+import { getImage } from './imageStore'
+import { compressImage } from './imageCompress'
 import { canEditRole, dropTrips, pickTrips, tripOf, type Role } from './cloud/model'
 
 export function useStored<T>(key: string, init: () => T, check: (raw: string) => T = JSON.parse) {
@@ -124,6 +126,17 @@ export function useAppState() {
     const slice = pickTrips(localData, new Set([id]))
     if (!slice.trips.length) return false
     await api.createCloudTrip(cloud.user, slice, id)
+    // Upload the trip's booking screenshots too, compressed. Failures are reported, not fatal.
+    const failed: string[] = []
+    for (const b of slice.bookings.filter((x) => x.hasImage && !x.deletedAt)) {
+      try {
+        const blob = await getImage(b.id)
+        if (!blob) continue
+        const img = await compressImage(blob)
+        await api.writeImage(id, b.id, img, cloud.user.uid)
+      } catch { failed.push(b.title) }
+    }
+    if (failed.length) cloud.setError(`Trip moved, but these screenshots could not be shared: ${failed.join(', ')}. Edit the booking to add them again.`)
     cloud.stage({ id, role: 'owner', ownerUid: cloud.user.uid }, slice)
     setLocalData((d) => dropTrips(d, new Set([id])))
     return true

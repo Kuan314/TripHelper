@@ -9,6 +9,7 @@ import NewTripModal from './views/NewTripModal'
 import Overview from './views/OverviewView'
 import Settings from './views/SettingsSyncView'
 import { InviteDialog } from './views/SharingPanel'
+import { useScreenshotBackfill } from './bookingImages'
 import VaultPacking, { type ListsSubTab } from './views/VaultPackingView'
 
 export type Tab = 'Today' | 'Plan' | 'Money' | 'Lists' | 'More'
@@ -25,6 +26,11 @@ const TABS: { id: Tab; label: string; Icon: ComponentType<SVGProps<SVGSVGElement
   { id: 'Lists', label: 'Lists', Icon: ListsIcon },
   { id: 'More', label: 'More', Icon: MoreIcon },
 ]
+
+function ScreenshotBackfill() {
+  useScreenshotBackfill()
+  return null
+}
 
 export default function App() {
   const app = useAppState()
@@ -47,6 +53,7 @@ export default function App() {
 
   return (
     <AppContext.Provider value={app}>
+      <ScreenshotBackfill />
       <div className="mx-auto max-w-2xl px-3 pt-3 pb-24">
         <header className="mb-3 flex items-center justify-between gap-2">
           <button

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { CloseIcon, DotsIcon } from './icons'
-import { getImage } from './imageStore'
+import { useBookingImageUrl } from './bookingImages'
 import { useApp } from './store'
 
 export function PageHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
@@ -203,14 +203,8 @@ export const onForm = (fn: (v: Record<string, string>) => void) => (e: FormEvent
 
 export function BookingPreview({ id, onClose }: { id: string; onClose: () => void }) {
   const b = useApp().of('bookings').find((x) => x.id === id)
-  const [url, setUrl] = useState('')
+  const { url, state, shared } = useBookingImageUrl(id, b?.tripId, !!b?.hasImage)
   const [copied, setCopied] = useState(false)
-  useEffect(() => {
-    let u = ''
-    let gone = false
-    getImage(id).then((blob) => { if (blob && !gone) setUrl((u = URL.createObjectURL(blob))) }).catch(() => {})
-    return () => { gone = true; URL.revokeObjectURL(u) }
-  }, [id])
   if (!b) return null
   return (
     <Sheet title={b.title} onClose={onClose}>
@@ -229,7 +223,7 @@ export function BookingPreview({ id, onClose }: { id: string; onClose: () => voi
       {url ? (
         <img src={url} alt={`${b.title} screenshot`} className="mt-3 w-full rounded-xl bg-white" />
       ) : (
-        <p className="muted mt-3">{b.hasImage ? 'The screenshot is on the device that added it.' : 'No screenshot saved.'}</p>
+        <p className="muted mt-3">{b.hasImage ? (state === 'loading' ? 'Loading screenshot…' : shared ? 'The screenshot is not available yet.' : 'The screenshot is on the device that added it.') : 'No screenshot saved.'}</p>
       )}
     </Sheet>
   )

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CopyIcon, PlusIcon } from '../icons'
-import { deleteImage, putImage } from '../imageStore'
+import { useBookingImages } from '../bookingImages'
 import { useApp } from '../store'
 import type { Booking } from '../types'
 import { ActionMenu, BookingPreview, Meter, PageHeader, SegmentedControl, Sheet, onForm } from '../ui'
@@ -16,6 +16,7 @@ export default function VaultPacking({
   setSubTab: (t: ListsSubTab) => void
 }) {
   const { trip, of, save, remove, readOnly } = useApp()
+  const { shared, saveBookingImage, deleteBookingImage } = useBookingImages()
   const [preview, setPreview] = useState('')
   const [copiedId, setCopiedId] = useState('')
   const [addBookingOpen, setAddBookingOpen] = useState(false)
@@ -107,7 +108,7 @@ export default function VaultPacking({
                       onClick: () => {
                         if (confirm(`Delete “${b.title}”?`)) {
                           remove('bookings', b.id)
-                          void deleteImage(b.id)
+                          void deleteBookingImage(b.id)
                         }
                       },
                     },
@@ -206,10 +207,11 @@ export default function VaultPacking({
           title="Add booking"
           submitLabel="Add booking"
           onClose={() => setAddBookingOpen(false)}
+          shared={shared}
           onSave={async (f) => {
             const file = f.get('image') as File
             const id = uid()
-            try { if (file && file.size) await putImage(id, file) } catch { return alert('Could not save the image on this device.') }
+            try { if (file && file.size) await saveBookingImage(id, file) } catch { return alert(shared ? 'Could not save the screenshot for sharing.' : 'Could not save the image on this device.') }
             save('bookings', {
               id,
               tripId: trip!.id,
@@ -228,13 +230,14 @@ export default function VaultPacking({
           title="Edit booking"
           submitLabel="Save changes"
           initial={editingBooking}
+          shared={shared}
           onClose={() => setEditingBooking(null)}
           onSave={async (f) => {
             const file = f.get('image') as File
             let hasImage = editingBooking.hasImage
             if (file && file.size) {
-              try { await putImage(editingBooking.id, file); hasImage = true }
-              catch { return alert('Could not save the image on this device.') }
+              try { await saveBookingImage(editingBooking.id, file); hasImage = true }
+              catch { return alert(shared ? 'Could not save the screenshot for sharing.' : 'Could not save the image on this device.') }
             }
             save('bookings', {
               id: editingBooking.id,
@@ -295,12 +298,14 @@ function BookingSheet({
   title,
   submitLabel,
   initial,
+  shared,
   onClose,
   onSave,
 }: {
   title: string
   submitLabel: string
   initial?: Booking
+  shared?: boolean
   onClose: () => void
   onSave: (f: FormData) => Promise<void>
 }) {
@@ -341,7 +346,7 @@ function BookingSheet({
               <textarea className="field min-h-20" name="note" defaultValue={initial?.note ?? ''} placeholder="Terminal, check-in time, seat…" />
             </label>
             <label className="grid gap-1 text-sm font-medium">
-              QR / screenshot (stays on this device)
+              {shared ? 'QR / screenshot (shared with trip members)' : 'QR / screenshot (stays on this device)'}
               <input className="field text-sm" type="file" name="image" accept="image/*" />
             </label>
           </div>

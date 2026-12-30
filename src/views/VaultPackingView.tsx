@@ -4,10 +4,11 @@ import { useBookingImages } from '../bookingImages'
 import { useApp } from '../store'
 import type { Booking } from '../types'
 import { ActionMenu, BookingPreview, Meter, PageHeader, SegmentedControl, Sheet, onForm } from '../ui'
+import TranslatorView from './TranslatorView'
 import { sortBookingsByDate } from '../tripNow'
 import { fmtDate, today, uid } from '../utils'
 
-export type ListsSubTab = 'Bookings' | 'Packing'
+export type ListsSubTab = 'Bookings' | 'Packing' | 'Translate'
 
 export default function VaultPacking({
   subTab,
@@ -42,7 +43,7 @@ export default function VaultPacking({
       <PageHeader
         title="Lists"
         action={
-          readOnly ? undefined : subTab === 'Bookings' ? (
+          readOnly || subTab === 'Translate' ? undefined : subTab === 'Bookings' ? (
             <button type="button" className="btn btn-primary" onClick={() => setAddBookingOpen(true)}>
               <PlusIcon /> Add booking
             </button>
@@ -61,10 +62,13 @@ export default function VaultPacking({
         options={[
           { value: 'Bookings', label: 'Bookings' },
           { value: 'Packing', label: 'Packing' },
+          { value: 'Translate', label: 'Translate' },
         ]}
       />
 
-      {subTab === 'Bookings' ? (
+      {subTab === 'Translate' ? (
+        <TranslatorView />
+      ) : subTab === 'Bookings' ? (
         bookings.length === 0 ? (
           <div className="card py-6 text-center">
             <p className="muted">No bookings saved yet.</p>

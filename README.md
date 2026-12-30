@@ -498,3 +498,17 @@ Tap **Ask AI** on **Today** or **Plan** to use the built-in AI assistant (powere
 - Cached locally and refreshed at most every 3 hours; falls back to cached forecasts offline.
 - Forecasts cover 16 days ahead; days further out show “Forecast not yet available.”
 - When rain probability is 60% or higher, a rain hint links to that day's rain backup plan. Manual weather notes on a day still override automatic weather.
+
+### Translator
+
+Open **Translate** next to **Ask AI** on **Today**, or go to **Lists → Translate**.
+
+- **Languages:** *My language* starts as English. *Their language* starts from the trip's local currency (JPY → Japanese, KRW → Korean, THB → Thai, TWD → Traditional Chinese, CNY → Simplified Chinese, VND → Vietnamese, IDR → Indonesian, MYR → Malay, and so on). For currencies used in several countries, such as EUR, the app suggests one language and asks you to pick. Use **⇄** to swap. Choices are saved per trip on this device.
+- **Text:** type anything and translate it with the same free, lazy-loaded Firebase AI Logic model as Ask AI (`gemini-2.5-flash`, `GoogleAIBackend`, App Check). Replies are structured JSON. For Japanese, Korean, Chinese, Thai, Khmer, and Burmese, a romanization / pronunciation line is shown too.
+- **Talk:** conversation mode with big **Me** and **Them** buttons. Each side can type, or speak with the browser's speech recognition (the mic is hidden if the browser doesn't support it). The history appears as chat bubbles showing both the original and the translation.
+- **Speak aloud** uses the device's speech voices and matches the target language. The button is hidden if the device has no voice for that language.
+- **Show to staff** opens the translation full screen in large text. **Flip 180°** turns it around so the person opposite can read it, and the screen stays awake (Wake Lock, as in the Bookings wallet).
+- **Photo:** take or choose a photo of a menu, sign, or label. The browser shrinks it (same compressor as booking screenshots) and sends it to Gemini. You get the translated text back, and for menus a list of dishes with translations, short descriptions, and prices.
+- **Phrases:** 16 built-in essentials (thank you, how much, where is the toilet, halal / no pork, allergy, the bill please, and so on). Translate them one at a time or all at once. They are cached on the device, so after the first time they work offline. **☆ Save** keeps any translation in **Saved**, also stored locally.
+- **Requirements:** translating needs Google sign-in and internet, with the same friendly messages as Ask AI when you're offline or the free limit is reached. Cached phrases and saved translations work offline and without signing in.
+- **Limits:** speech recognition support varies. Chrome on Android supports it; Safari on iOS supports it from recent versions but may need a network connection and can be unreliable. Firefox doesn't support it, so the mic is hidden there. Available speech voices depend on the device.

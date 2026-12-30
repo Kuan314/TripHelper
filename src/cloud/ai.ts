@@ -4,6 +4,7 @@ import { getAI, getGenerativeModel, GoogleAIBackend } from 'firebase/ai'
 import { initializeAppCheck, ReCaptchaEnterpriseProvider, type AppCheck } from 'firebase/app-check'
 import { getFirebase, RECAPTCHA_SITE_KEY } from './firebase'
 import { AI_MODEL, buildAskPrompt, parseAiResponse, type AiMode, type ParsedAiResult } from './aiLogic'
+import { batchPrompt, parseBatch, parsePhotoResult, parseTranslation, photoPrompt, translatePrompt, type PhotoResult, type Translation } from '../translator'
 
 let appCheckInstance: AppCheck | undefined
 
@@ -38,4 +39,37 @@ export async function askTripAi(mode: AiMode, tripJson: string, userRequest: str
   const result = await model.generateContent(prompt)
   const text = result.response.text()
   return parseAiResponse(mode, text)
+}
+
+function jsonModel() {
+  ensureAppCheck()
+  const ai = getAI(getFirebase().app, { backend: new GoogleAIBackend() })
+  return getGenerativeModel(ai, { model: AI_MODEL, generationConfig: { responseMimeType: 'application/json' } })
+}
+
+/** Translator: translate text, returning structured JSON (with romanization for CJK/Thai). */
+export async function translateText(text: string, from: string, to: string): Promise<Translation> {
+  const res = await jsonModel().generateContent(translatePrompt(text, from, to))
+  const parsed = parseTranslation(res.response.text(), to)
+  if (!parsed) throw new Error('The translator returned an unreadable answer. Try again.')
+  return parsed
+}
+
+/** Translator: translate a downscaled photo (menus return items). */
+export async function translatePhoto(image: { mime: string; data: string }, from: string, to: string): Promise<PhotoResult> {
+  const res = await jsonModel().generateContent([
+    { type: 'inlineData', inlineData: { mimeType: image.mime, data: image.data } },
+    photoPrompt(from, to),
+  ])
+  const parsed = parsePhotoResult(res.response.text())
+  if (!parsed) throw new Error('Could not read text in this photo. Try a clearer photo.')
+  return parsed
+}
+
+/** Translator phrasebook: translate several phrases in one request. */
+export async function translateBatch(texts: string[], from: string, to: string): Promise<Translation[]> {
+  const res = await jsonModel().generateContent(batchPrompt(texts, from, to))
+  const parsed = parseBatch(res.response.text(), texts.length, to)
+  if (!parsed) throw new Error('Could not translate all phrases. Try again.')
+  return parsed
 }

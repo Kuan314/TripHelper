@@ -56,10 +56,16 @@ export default function Overview({ go }: { go: (t: Tab, opts?: NavOptions) => vo
       <PageHeader
         title="Today"
         action={
-          <button type="button" className="btn" onClick={() => { setAiStatus(''); setAskAiOpen(true) }}>
-            <SparklesIcon className="h-4 w-4 text-rose-700 dark:text-rose-400" />
-            Ask AI
-          </button>
+          <div className="flex gap-1.5">
+            <button type="button" className="btn" onClick={() => go('Lists', { listsTab: 'Translate' })}>
+              <span aria-hidden="true" className="text-xs font-bold text-rose-700 dark:text-rose-400">あ</span>
+              Translate
+            </button>
+            <button type="button" className="btn" onClick={() => { setAiStatus(''); setAskAiOpen(true) }}>
+              <SparklesIcon className="h-4 w-4 text-rose-700 dark:text-rose-400" />
+              Ask AI
+            </button>
+          </div>
         }
       />
 

@@ -1,4 +1,5 @@
 import { COLLS, type Base, type Coll, type Data } from './types'
+import { migrateData } from './migrate'
 
 export interface Diff { added: number; updated: number; deleted: number }
 
@@ -47,11 +48,7 @@ export function parseFile(text: string): Data {
     if (doc.querySelector('parsererror') || !root) throw new Error('Not a TripHelper XML file')
     d = decode(root)
   } else d = JSON.parse(text)
-  const x = d as Data
-  const ok = x?.version === 1 && COLLS.every((c) => Array.isArray(x[c]) &&
-    (x[c] as Base[]).every((r) => r && typeof r.id === 'string' && typeof r.updatedAt === 'number'))
-  if (!ok) throw new Error('Not a TripHelper file')
-  return x
+  return migrateData(d)
 }
 
 /* Optional direct Google Drive sync (drive.file scope). */

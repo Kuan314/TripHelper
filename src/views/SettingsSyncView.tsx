@@ -3,6 +3,7 @@ import { seed } from '../seed'
 import { useApp, useStored } from '../store'
 import { driveSync, merge, parseFile, toXml } from '../sync'
 import type { Data } from '../types'
+import { appendRecords, exportTripFile, parseTripText, tripFileToRecords } from '../tripFile'
 import { Modal, onForm } from '../ui'
 import { today } from '../utils'
 
@@ -15,9 +16,11 @@ function download(name: string, body: string, type: string) {
 }
 
 export default function Settings() {
-  const { data, setData, trip, of, save, remove } = useApp()
+  const app = useApp()
+  const { data, setData, trip, of, save, remove, setTripId } = app
   const [clientId, setClientId] = useStored('th.clientId', () => '')
   const [pending, setPending] = useState<Data>()
+  const [newTrips, setNewTrips] = useState<Data[]>()
   const [status, setStatus] = useState('')
   const diff = pending && merge(data, pending).diff
 
@@ -58,15 +61,30 @@ export default function Settings() {
       )}
       <div className="card grid gap-2">
         <p className="font-semibold">File sync</p>
-        <p className="muted">Export to a shared Drive folder, then import on the other phone. The newest edit of each record wins. Booking screenshots are not included.</p>
-        <button className="btn" onClick={() => download(`triphelper-${today()}.json`, JSON.stringify(data, null, 2), 'application/json')}>Export .json</button>
+        <p className="muted">“Export this trip” saves one trip in the trip format used by Import JSON / AI, so it can be re-imported as a new trip. Backups hold every trip for syncing. Export to a shared Drive folder, then import on the other phone. The newest edit of each record wins. Booking screenshots are not included.</p>
+        {trip && <button className="btn" onClick={() => {
+          const f = exportTripFile(data, trip.id)
+          if (f) download(`${trip.name.replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '') || 'trip'}.json`, JSON.stringify(f, null, 2), 'application/json')
+        }}>Export this trip .json (trip format)</button>}
+        <button className="btn" onClick={() => download(`triphelper-${today()}.json`, JSON.stringify(data, null, 2), 'application/json')}>Export backup .json (all trips)</button>
         <button className="btn" onClick={() => download(`triphelper-${today()}.xml`, toXml(data), 'application/xml')}>Export .xml</button>
         <label className="muted">Import & Merge
           <input className="field" type="file" accept=".json,.xml" onChange={async (e) => {
             const input = e.target
             const file = input.files?.[0]
             if (!file) return
-            try { setPending(parseFile(await file.text())); setStatus('') } catch (err) { setStatus(err instanceof Error ? err.message : 'Bad file') }
+            try {
+              const text = await file.text()
+              try { setPending(parseFile(text)); setNewTrips(undefined) }
+              catch (err) {
+                // Not a backup: maybe a single-trip file (e.g. from the AI prompt). Offer to add it as a new trip.
+                const r = text.trimStart().startsWith('<') ? undefined : parseTripText(text)
+                if (!r?.ok) throw err
+                setPending(undefined)
+                setNewTrips(r.trips.map((t) => tripFileToRecords(t.file, app.toHome).data))
+              }
+              setStatus('')
+            } catch (err) { setStatus(err instanceof Error ? err.message : 'Bad file') }
             input.value = ''
           }} />
         </label>
@@ -85,6 +103,18 @@ export default function Settings() {
         const s = seed()
         for (const [c, list] of Object.entries(s)) if (Array.isArray(list)) save(c as 'trips', ...list.map((r) => ({ ...r, deletedAt: undefined })))
       }}>Reset demo trip</button>
+      {newTrips && (
+        <Modal title="Add as new trip?" onClose={() => setNewTrips(undefined)}>
+          <p>{newTrips.map((d) => d.trips[0].name).join(', ')}</p>
+          <p className="muted">This is a trip file, not a backup. It will be added as {newTrips.length > 1 ? 'new trips' : 'a new trip'}; existing trips are not changed.</p>
+          <button className="btn btn-primary mt-3 w-full" onClick={() => {
+            setData((d) => newTrips.reduce(appendRecords, d))
+            setTripId(newTrips[0].trips[0].id)
+            setNewTrips(undefined)
+            setStatus('Trip added.')
+          }}>Add as new trip</button>
+        </Modal>
+      )}
       {pending && diff && (
         <Modal title="Review changes" onClose={() => setPending(undefined)}>
           <p>{diff.added} added · {diff.updated} updated · {diff.deleted} deleted</p>

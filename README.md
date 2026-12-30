@@ -7,6 +7,7 @@ Offline-first trip planner PWA (React, Vite, TypeScript, Tailwind). Ships with a
     npm install
     npm run dev
     npm run build   # static site in dist/
+    npm test        # validation / import tests (vitest)
 
 ## Features
 
@@ -22,3 +23,373 @@ expenses and splits, booking vault, packing list, JSON/XML merge and optional Go
 - Drive sync uses the `drive.file` scope, so it sees only files this app created for the signed-in account.
   For two people with different Google accounts, use file export/import.
 - Exchange rates: https://www.exchangerate-api.com
+
+## Trip JSON format (schemaVersion 2)
+
+TripHelper keeps all trips together in the browser (`localStorage` key `th.data`) as one flat database:
+separate lists for `trips`, `travellers`, `days`, `stops`, `buys`, `expenses`, `bookings` and `packing`,
+linked by internal ids (`tripId`, `dayId`, `bookingId`, traveller ids in `paidBy`/`shares`) and stamped with
+sync fields (`updatedAt`, `deletedAt`). That is fine for storage and sync, but it is hard to write by hand or
+ask an AI to produce, and the old "Export .json" only produced this whole-database backup.
+
+Files that describe **one trip** now use a nested, versioned format instead:
+
+```json
+{
+  "schemaVersion": 2,
+  "trip": {
+    "name": "Tokyo 5-Day Escape",
+    "startDate": "2027-01-01",
+    "endDate": "2027-01-05",
+    "homeCurrency": "MYR",
+    "currencies": [
+      "JPY",
+      "USD"
+    ],
+    "budget": 6000,
+    "dailyCap": 700,
+    "shoppingBudget": 1500,
+    "travellers": [
+      "Kuan",
+      "Alex"
+    ],
+    "bookings": [
+      {
+        "title": "Flight (sample)",
+        "code": "DEMO-FLIGHT",
+        "note": "Replace with your booking."
+      },
+      {
+        "title": "Hotel (sample)",
+        "code": "DEMO-HOTEL",
+        "note": "Replace with your booking."
+      }
+    ],
+    "days": [
+      {
+        "date": "2027-01-01",
+        "title": "Arrival & Asakusa",
+        "transit": "Airport train into the city, then subway.",
+        "weather": "Early January is cold and usually dry. Check the forecast.",
+        "rainPlan": "Nakamise arcade and Asakusa indoor shops",
+        "stops": [
+          {
+            "time": "09:00",
+            "title": "Land at Haneda",
+            "place": "Haneda Airport",
+            "booking": "Flight (sample)"
+          },
+          {
+            "time": "15:00",
+            "title": "Check in",
+            "place": "Asakusa, Tokyo",
+            "booking": "Hotel (sample)"
+          },
+          {
+            "time": "17:00",
+            "title": "Senso-ji Temple",
+            "place": "Senso-ji"
+          }
+        ]
+      },
+      {
+        "date": "2027-01-02",
+        "title": "Shibuya & Harajuku",
+        "transit": "JR Yamanote line.",
+        "weather": "Early January is cold and usually dry. Check the forecast.",
+        "rainPlan": "Shibuya department stores",
+        "stops": [
+          {
+            "time": "10:00",
+            "title": "Meiji Jingu",
+            "place": "Meiji Jingu"
+          },
+          {
+            "time": "14:00",
+            "title": "Shibuya Crossing",
+            "place": "Shibuya Scramble Crossing"
+          }
+        ]
+      },
+      {
+        "date": "2027-01-03",
+        "title": "Ueno & Akihabara",
+        "transit": "Subway day pass may be worth it.",
+        "weather": "Early January is cold and usually dry. Check the forecast.",
+        "rainPlan": "Tokyo National Museum",
+        "stops": [
+          {
+            "time": "10:00",
+            "title": "Ueno Park",
+            "place": "Ueno Park"
+          },
+          {
+            "time": "14:00",
+            "title": "Akihabara",
+            "place": "Akihabara Station"
+          }
+        ]
+      },
+      {
+        "date": "2027-01-04",
+        "title": "Odaiba",
+        "transit": "Yurikamome line.",
+        "weather": "Early January is cold and usually dry. Check the forecast.",
+        "rainPlan": "teamLab or indoor malls",
+        "stops": [
+          {
+            "time": "11:00",
+            "title": "Odaiba waterfront",
+            "place": "Odaiba Seaside Park"
+          }
+        ]
+      },
+      {
+        "date": "2027-01-05",
+        "title": "Ginza & departure",
+        "transit": "Leave luggage at the hotel or station lockers.",
+        "weather": "Early January is cold and usually dry. Check the forecast.",
+        "rainPlan": "Tokyo Station underground",
+        "stops": [
+          {
+            "time": "10:00",
+            "title": "Ginza shopping",
+            "place": "Ginza"
+          }
+        ]
+      }
+    ],
+    "buyList": [
+      {
+        "name": "Sunscreen",
+        "price": 900,
+        "currency": "JPY",
+        "qty": 3,
+        "store": "Drugstore",
+        "url": "",
+        "taxFree": true,
+        "bought": false,
+        "needsReceipt": false,
+        "hasReceipt": false
+      },
+      {
+        "name": "Headphones",
+        "price": 10000,
+        "currency": "JPY",
+        "qty": 1,
+        "store": "Akihabara",
+        "url": "",
+        "taxFree": true,
+        "bought": false,
+        "needsReceipt": true,
+        "hasReceipt": false
+      }
+    ],
+    "expenses": [],
+    "packing": [
+      {
+        "category": "Documents",
+        "name": "Passport",
+        "packed": false
+      },
+      {
+        "category": "Documents",
+        "name": "Travel insurance",
+        "packed": false
+      },
+      {
+        "category": "Electronics",
+        "name": "Phone charger",
+        "packed": false
+      },
+      {
+        "category": "Electronics",
+        "name": "Power bank (cabin bag)",
+        "packed": false
+      },
+      {
+        "category": "Clothes",
+        "name": "Warm jacket",
+        "packed": false
+      },
+      {
+        "category": "Clothes",
+        "name": "Walking shoes",
+        "packed": false
+      }
+    ]
+  }
+}
+```
+
+(This is [`public/sample-trip.json`](public/sample-trip.json), the sample Tokyo trip in the new format.)
+
+| Field | Meaning |
+| --- | --- |
+| `schemaVersion` | `2` for this format. A higher version is rejected with a message to update the app. |
+| `trip.name` | Trip name (required). |
+| `trip.startDate`, `trip.endDate` | `YYYY-MM-DD`. End must not be before start; at most 60 days. |
+| `trip.homeCurrency` | 3-letter ISO 4217 code of your budgeting currency, e.g. `MYR`. Defaults to `MYR`. |
+| `trip.currencies` | Destination currency codes, e.g. `["JPY"]`. |
+| `trip.budget`, `trip.dailyCap`, `trip.shoppingBudget` | Numbers in `homeCurrency`. `dailyCap` defaults to budget ÷ days. |
+| `trip.travellers` | Names. Defaults to `["Me"]`. |
+| `trip.bookings` | `{ title, code, note }`. Screenshots stay on the device and are never exported. |
+| `trip.days` | One entry per date: `{ date, title, transit, weather, rainPlan, stops }`. Missing dates are added as empty days. |
+| `trip.days[].stops` | In visiting order: `{ time, title, place, booking }`. `time` is 24-hour `HH:MM` or `""`; `booking` is a booking **title**. |
+| `trip.buyList` | `{ name, price, currency, qty, store, url, taxFree, bought, needsReceipt, hasReceipt }`. `price` is per item. |
+| `trip.expenses` | `{ title, date, amount, currency, homeAmount, paidBy, shares }`. `paidBy` and `shares` keys are traveller **names**; `shares` are in `homeCurrency`. |
+| `trip.packing` | `{ category, name, packed }`. |
+
+Only `trip.name`, `trip.startDate` and `trip.endDate` are required; everything else has a default.
+
+### Importing a trip
+
+Tap **+ Trip → Import JSON / AI**. Paste the JSON or upload a `.json` file, press **Check JSON**, review the preview, then **Add as new trip**.
+
+- Markdown code fences, text before or after the JSON, trailing commas and comments are ignored.
+- Common variations are accepted with a note in the preview: `9:00` or `5:30 PM` times, `2027/01/02` dates, lowercase currency codes, numbers written as text, old field names (`start`, `end`, `home`), and a flat `stops` list with a `date` on each stop.
+- Errors name the field, e.g. `trip.days[0].stops[1].time`.
+- Every import gets new ids, so it always becomes a new trip and never overwrites an existing one.
+- Old all-trips backup files can be imported here too; each trip in them is added as a new trip.
+
+**Settings → Export this trip .json** writes the current trip in this same format, so exported files can be imported again.
+**Export backup .json / .xml** and **Import & Merge** keep the old all-trips backup format for syncing between devices.
+Settings → Import & Merge also accepts a trip file and offers to add it as a new trip.
+
+### Existing data
+
+Trips already saved on a device (storage version 1) load as before. On load, saved data and backups are passed through a migration
+that fills in fields or lists that are missing and drops records that cannot be used, instead of discarding everything.
+The internal storage format is unchanged, so older versions of the app can still read backups.
+
+## Sample AI prompt
+
+The same prompt is in the app under **+ Trip → Import JSON / AI → Sample prompt**, with a copy button.
+Copy it into ChatGPT, Claude, Gemini, Grok or another AI, replace the last line with your itinerary, then paste the reply into the import box.
+
+````text
+You convert a travel itinerary into a JSON file for the TripHelper app. Read my itinerary at the end and reply with ONE JSON object only.
+
+OUTPUT RULES
+- Reply with JSON only: no markdown code fences (```), no comments, no explanations before or after.
+- Use double quotes for all keys and strings. No trailing commas.
+- Do not add keys that are not in the schema. Do not include ids.
+
+SCHEMA (types shown for guidance; output real values)
+{
+  "schemaVersion": 2,
+  "trip": {
+    "name": string,
+    "startDate": "YYYY-MM-DD",
+    "endDate": "YYYY-MM-DD",
+    "homeCurrency": "MYR",
+    "currencies": ["JPY"],
+    "budget": number,
+    "dailyCap": number,
+    "shoppingBudget": number,
+    "travellers": ["Name"],
+    "bookings": [{ "title": string, "code": string, "note": string }],
+    "days": [{
+      "date": "YYYY-MM-DD",
+      "title": string,
+      "transit": string,
+      "weather": string,
+      "rainPlan": string,
+      "stops": [{ "time": "HH:MM", "title": string, "place": string, "booking": string }]
+    }],
+    "buyList": [{ "name": string, "price": number, "currency": "JPY", "qty": number, "store": string, "url": string, "taxFree": boolean }],
+    "expenses": [{ "title": string, "date": "YYYY-MM-DD", "amount": number, "currency": "JPY", "paidBy": "Name", "shares": { "Name": number } }],
+    "packing": [{ "category": string, "name": string }]
+  }
+}
+
+FIELD NOTES
+- homeCurrency: the currency I budget in. currencies: destination currencies.
+- budget, dailyCap, shoppingBudget: amounts in homeCurrency.
+- bookings: flights, hotels, tickets. A stop's "booking" is optional and must exactly match a bookings[].title.
+- days: one entry per date from startDate to endDate, in order. transit = transport/pass notes, rainPlan = rainy-day backup.
+- stops: in visiting order. time is 24-hour "HH:MM", or "" if there is no time. place is the place name used for the map link.
+
+FORMAT RULES
+- Dates: ISO format YYYY-MM-DD only (e.g. 2027-01-01). Never "1 Jan" or "01/02/2027".
+- Times: 24-hour HH:MM only (e.g. "09:00", "18:45"). Never "9am" or "6:45 PM".
+- Currencies: 3-letter ISO 4217 codes in uppercase (MYR, JPY, SGD, USD...). Never symbols like "RM" or "¥".
+- Money and quantities: plain numbers (900, 12.5), never strings, never with symbols or thousands separators.
+- Lists: use [] when there is nothing. Text you don't know: use "".
+- days: include every date from startDate to endDate exactly once, even if a day has no plans.
+- stops: in visiting order within the day.
+- bookings: only include real bookings from my itinerary. Never invent confirmation codes; use "" if unknown.
+- expenses: "paidBy" and every key in "shares" must be a name from "travellers". "shares" amounts are in homeCurrency.
+- Only use information from my itinerary; don't invent places, prices or bookings. Reasonable guesses for titles are fine.
+
+EXAMPLE (shortened: the real file lists every day)
+{
+  "schemaVersion": 2,
+  "trip": {
+    "name": "Tokyo 5-Day Escape",
+    "startDate": "2027-01-01",
+    "endDate": "2027-01-05",
+    "homeCurrency": "MYR",
+    "currencies": [
+      "JPY"
+    ],
+    "budget": 6000,
+    "dailyCap": 700,
+    "shoppingBudget": 1500,
+    "travellers": [
+      "Kuan",
+      "Alex"
+    ],
+    "bookings": [
+      {
+        "title": "Hotel (sample)",
+        "code": "DEMO-HOTEL",
+        "note": "Replace with your booking."
+      }
+    ],
+    "days": [
+      {
+        "date": "2027-01-01",
+        "title": "Arrival & Asakusa",
+        "transit": "Airport train into the city, then subway.",
+        "weather": "",
+        "rainPlan": "Nakamise arcade and Asakusa indoor shops",
+        "stops": [
+          {
+            "time": "15:00",
+            "title": "Check in",
+            "place": "Asakusa, Tokyo",
+            "booking": "Hotel (sample)"
+          },
+          {
+            "time": "17:00",
+            "title": "Senso-ji Temple",
+            "place": "Senso-ji"
+          }
+        ]
+      }
+    ],
+    "buyList": [
+      {
+        "name": "Sunscreen",
+        "price": 900,
+        "currency": "JPY",
+        "qty": 3,
+        "store": "Drugstore",
+        "url": "",
+        "taxFree": true
+      }
+    ],
+    "expenses": [],
+    "packing": [
+      {
+        "category": "Documents",
+        "name": "Passport"
+      }
+    ]
+  }
+}
+
+MY ITINERARY
+<paste your pre-planned itinerary here>
+````

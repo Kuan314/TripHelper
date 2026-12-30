@@ -20,6 +20,7 @@ export function useStored<T>(key: string, init: () => T, check: (raw: string) =>
 }
 
 export function useAppState() {
+  // parseFile migrates data saved by earlier versions (and keeps a .corrupt copy if it can't).
   const [data, setData] = useStored<Data>('th.data', seed, parseFile)
   const [tripId, setTripId] = useStored('th.trip', () => 'tokyo-demo')
   const [rates, setRates] = useStored<Rates>('th.rates', () => ({ base: 'MYR', values: {}, fetchedAt: 0 }))

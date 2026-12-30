@@ -1,0 +1,95 @@
+import { TRIP_SCHEMA_VERSION } from './tripFileSchema'
+
+/** Short example embedded in the AI prompt. Kept in sync with public/sample-trip.json in spirit, trimmed for length. */
+export const PROMPT_EXAMPLE = {
+  schemaVersion: TRIP_SCHEMA_VERSION,
+  trip: {
+    name: 'Tokyo 5-Day Escape',
+    startDate: '2027-01-01',
+    endDate: '2027-01-05',
+    homeCurrency: 'MYR',
+    currencies: ['JPY'],
+    budget: 6000,
+    dailyCap: 700,
+    shoppingBudget: 1500,
+    travellers: ['Kuan', 'Alex'],
+    bookings: [{ title: 'Hotel (sample)', code: 'DEMO-HOTEL', note: 'Replace with your booking.' }],
+    days: [
+      {
+        date: '2027-01-01',
+        title: 'Arrival & Asakusa',
+        transit: 'Airport train into the city, then subway.',
+        weather: '',
+        rainPlan: 'Nakamise arcade and Asakusa indoor shops',
+        stops: [
+          { time: '15:00', title: 'Check in', place: 'Asakusa, Tokyo', booking: 'Hotel (sample)' },
+          { time: '17:00', title: 'Senso-ji Temple', place: 'Senso-ji' },
+        ],
+      },
+    ],
+    buyList: [{ name: 'Sunscreen', price: 900, currency: 'JPY', qty: 3, store: 'Drugstore', url: '', taxFree: true }],
+    expenses: [],
+    packing: [{ category: 'Documents', name: 'Passport' }],
+  },
+}
+
+export const AI_PROMPT = `You convert a travel itinerary into a JSON file for the TripHelper app. Read my itinerary at the end and reply with ONE JSON object only.
+
+OUTPUT RULES
+- Reply with JSON only: no markdown code fences (\`\`\`), no comments, no explanations before or after.
+- Use double quotes for all keys and strings. No trailing commas.
+- Do not add keys that are not in the schema. Do not include ids.
+
+SCHEMA (types shown for guidance; output real values)
+{
+  "schemaVersion": ${TRIP_SCHEMA_VERSION},
+  "trip": {
+    "name": string,
+    "startDate": "YYYY-MM-DD",
+    "endDate": "YYYY-MM-DD",
+    "homeCurrency": "MYR",
+    "currencies": ["JPY"],
+    "budget": number,
+    "dailyCap": number,
+    "shoppingBudget": number,
+    "travellers": ["Name"],
+    "bookings": [{ "title": string, "code": string, "note": string }],
+    "days": [{
+      "date": "YYYY-MM-DD",
+      "title": string,
+      "transit": string,
+      "weather": string,
+      "rainPlan": string,
+      "stops": [{ "time": "HH:MM", "title": string, "place": string, "booking": string }]
+    }],
+    "buyList": [{ "name": string, "price": number, "currency": "JPY", "qty": number, "store": string, "url": string, "taxFree": boolean }],
+    "expenses": [{ "title": string, "date": "YYYY-MM-DD", "amount": number, "currency": "JPY", "paidBy": "Name", "shares": { "Name": number } }],
+    "packing": [{ "category": string, "name": string }]
+  }
+}
+
+FIELD NOTES
+- homeCurrency: the currency I budget in. currencies: destination currencies.
+- budget, dailyCap, shoppingBudget: amounts in homeCurrency.
+- bookings: flights, hotels, tickets. A stop's "booking" is optional and must exactly match a bookings[].title.
+- days: one entry per date from startDate to endDate, in order. transit = transport/pass notes, rainPlan = rainy-day backup.
+- stops: in visiting order. time is 24-hour "HH:MM", or "" if there is no time. place is the place name used for the map link.
+
+FORMAT RULES
+- Dates: ISO format YYYY-MM-DD only (e.g. 2027-01-01). Never "1 Jan" or "01/02/2027".
+- Times: 24-hour HH:MM only (e.g. "09:00", "18:45"). Never "9am" or "6:45 PM".
+- Currencies: 3-letter ISO 4217 codes in uppercase (MYR, JPY, SGD, USD...). Never symbols like "RM" or "¥".
+- Money and quantities: plain numbers (900, 12.5), never strings, never with symbols or thousands separators.
+- Lists: use [] when there is nothing. Text you don't know: use "".
+- days: include every date from startDate to endDate exactly once, even if a day has no plans.
+- stops: in visiting order within the day.
+- bookings: only include real bookings from my itinerary. Never invent confirmation codes; use "" if unknown.
+- expenses: "paidBy" and every key in "shares" must be a name from "travellers". "shares" amounts are in homeCurrency.
+- Only use information from my itinerary; don't invent places, prices or bookings. Reasonable guesses for titles are fine.
+
+EXAMPLE (shortened: the real file lists every day)
+${JSON.stringify(PROMPT_EXAMPLE, null, 2)}
+
+MY ITINERARY
+<paste your pre-planned itinerary here>
+`

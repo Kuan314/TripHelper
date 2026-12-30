@@ -1,0 +1,185 @@
+{
+  "schemaVersion": 2,
+  "trip": {
+    "name": "Tokyo 5-Day Escape",
+    "startDate": "2027-01-01",
+    "endDate": "2027-01-05",
+    "homeCurrency": "MYR",
+    "currencies": [
+      "JPY",
+      "USD"
+    ],
+    "budget": 6000,
+    "dailyCap": 700,
+    "shoppingBudget": 1500,
+    "travellers": [
+      "Kuan",
+      "Alex"
+    ],
+    "bookings": [
+      {
+        "title": "Flight (sample)",
+        "code": "DEMO-FLIGHT",
+        "note": "Replace with your booking."
+      },
+      {
+        "title": "Hotel (sample)",
+        "code": "DEMO-HOTEL",
+        "note": "Replace with your booking."
+      }
+    ],
+    "days": [
+      {
+        "date": "2027-01-01",
+        "title": "Arrival & Asakusa",
+        "transit": "Airport train into the city, then subway.",
+        "weather": "Early January is cold and usually dry. Check the forecast.",
+        "rainPlan": "Nakamise arcade and Asakusa indoor shops",
+        "stops": [
+          {
+            "time": "09:00",
+            "title": "Land at Haneda",
+            "place": "Haneda Airport",
+            "booking": "Flight (sample)"
+          },
+          {
+            "time": "15:00",
+            "title": "Check in",
+            "place": "Asakusa, Tokyo",
+            "booking": "Hotel (sample)"
+          },
+          {
+            "time": "17:00",
+            "title": "Senso-ji Temple",
+            "place": "Senso-ji"
+          }
+        ]
+      },
+      {
+        "date": "2027-01-02",
+        "title": "Shibuya & Harajuku",
+        "transit": "JR Yamanote line.",
+        "weather": "Early January is cold and usually dry. Check the forecast.",
+        "rainPlan": "Shibuya department stores",
+        "stops": [
+          {
+            "time": "10:00",
+            "title": "Meiji Jingu",
+            "place": "Meiji Jingu"
+          },
+          {
+            "time": "14:00",
+            "title": "Shibuya Crossing",
+            "place": "Shibuya Scramble Crossing"
+          }
+        ]
+      },
+      {
+        "date": "2027-01-03",
+        "title": "Ueno & Akihabara",
+        "transit": "Subway day pass may be worth it.",
+        "weather": "Early January is cold and usually dry. Check the forecast.",
+        "rainPlan": "Tokyo National Museum",
+        "stops": [
+          {
+            "time": "10:00",
+            "title": "Ueno Park",
+            "place": "Ueno Park"
+          },
+          {
+            "time": "14:00",
+            "title": "Akihabara",
+            "place": "Akihabara Station"
+          }
+        ]
+      },
+      {
+        "date": "2027-01-04",
+        "title": "Odaiba",
+        "transit": "Yurikamome line.",
+        "weather": "Early January is cold and usually dry. Check the forecast.",
+        "rainPlan": "teamLab or indoor malls",
+        "stops": [
+          {
+            "time": "11:00",
+            "title": "Odaiba waterfront",
+            "place": "Odaiba Seaside Park"
+          }
+        ]
+      },
+      {
+        "date": "2027-01-05",
+        "title": "Ginza & departure",
+        "transit": "Leave luggage at the hotel or station lockers.",
+        "weather": "Early January is cold and usually dry. Check the forecast.",
+        "rainPlan": "Tokyo Station underground",
+        "stops": [
+          {
+            "time": "10:00",
+            "title": "Ginza shopping",
+            "place": "Ginza"
+          }
+        ]
+      }
+    ],
+    "buyList": [
+      {
+        "name": "Sunscreen",
+        "price": 900,
+        "currency": "JPY",
+        "qty": 3,
+        "store": "Drugstore",
+        "url": "",
+        "taxFree": true,
+        "bought": false,
+        "needsReceipt": false,
+        "hasReceipt": false
+      },
+      {
+        "name": "Headphones",
+        "price": 10000,
+        "currency": "JPY",
+        "qty": 1,
+        "store": "Akihabara",
+        "url": "",
+        "taxFree": true,
+        "bought": false,
+        "needsReceipt": true,
+        "hasReceipt": false
+      }
+    ],
+    "expenses": [],
+    "packing": [
+      {
+        "category": "Documents",
+        "name": "Passport",
+        "packed": false
+      },
+      {
+        "category": "Documents",
+        "name": "Travel insurance",
+        "packed": false
+      },
+      {
+        "category": "Electronics",
+        "name": "Phone charger",
+        "packed": false
+      },
+      {
+        "category": "Electronics",
+        "name": "Power bank (cabin bag)",
+        "packed": false
+      },
+      {
+        "category": "Clothes",
+        "name": "Warm jacket",
+        "packed": false
+      },
+      {
+        "category": "Clothes",
+        "name": "Walking shoes",
+        "packed": false
+      }
+    ]
+  }
+}

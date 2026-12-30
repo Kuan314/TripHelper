@@ -33,7 +33,7 @@ export default function App() {
         </header>
         <main key={app.trip?.id}>
           {tab === 'Settings' ? <Settings />
-            : !app.trip ? <p className="card">No trips yet. Tap “+ Trip”, or import a file in Settings.</p>
+            : !app.trip ? <p className="card">No trips yet. Tap “+ Trip” to create one or import JSON, or import a backup in Settings.</p>
             : tab === 'Home' ? <Overview go={go} />
             : tab === 'Plan' ? <Itinerary dayId={dayId} setDayId={setDayId} />
             : tab === 'Buy' ? <BuyList />

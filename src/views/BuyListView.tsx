@@ -16,7 +16,7 @@ export default function BuyList({
   addOpen: boolean
   setAddOpen: (v: boolean) => void
 }) {
-  const { trip, of, save, remove, toHome, fmtHome } = useApp()
+  const { trip, of, save, remove, toHome, fmtHome, readOnly } = useApp()
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('All')
   const [selectedId, setSelectedId] = useState('')
   const [editingItem, setEditingItem] = useState<BuyItem | null>(null)
@@ -98,7 +98,7 @@ export default function BuyList({
           <div className="flex items-center gap-2">
             <span className="muted text-xs">Compare</span>
             <div className="w-36">
-              <MarketChoice value={market} onChange={changeMarket} compact />
+              <MarketChoice value={market} onChange={changeMarket} compact disabled={readOnly} />
             </div>
           </div>
         </div>
@@ -121,7 +121,7 @@ export default function BuyList({
       {shown.length === 0 ? (
         <div className="card py-6 text-center">
           <p className="muted">{items.length === 0 ? 'No shopping items yet.' : 'No items match this filter.'}</p>
-          {items.length === 0 && (
+          {items.length === 0 && !readOnly && (
             <button type="button" className="btn btn-primary mt-3" onClick={() => setAddOpen(true)}>
               <PlusIcon /> Add first item
             </button>
@@ -139,6 +139,7 @@ export default function BuyList({
                   aria-label={`Mark ${i.name} as bought`}
                   checked={i.bought}
                   onChange={() => save('buys', { id: i.id, bought: !i.bought })}
+                  disabled={readOnly}
                   className="mt-1 h-5 w-5 shrink-0 accent-rose-700"
                 />
                 <button
@@ -175,10 +176,10 @@ export default function BuyList({
                   title={i.name}
                   items={[
                     { label: 'Details & price comparison', onClick: () => setSelectedId(i.id) },
-                    { label: 'Edit item', onClick: () => setEditingItem(i) },
-                    i.bought && !isLogged && { label: 'Log as expense', onClick: () => log(i) },
+                    { label: 'Edit item', edit: true, onClick: () => setEditingItem(i) },
+                    i.bought && !isLogged && { label: 'Log as expense', edit: true, onClick: () => log(i) },
                     url ? { label: 'Open store link', onClick: () => { window.open(url, '_blank', 'noopener,noreferrer') } } : false,
-                    { label: 'Delete item', danger: true, onClick: () => deleteItem(i) },
+                    { label: 'Delete item', danger: true, edit: true, onClick: () => deleteItem(i) },
                   ]}
                 />
               </div>
@@ -192,6 +193,7 @@ export default function BuyList({
           title={selected.name}
           onClose={() => setSelectedId('')}
           footer={
+            readOnly ? undefined : (
             <div className="flex gap-2">
               <button
                 type="button"
@@ -212,6 +214,7 @@ export default function BuyList({
                 Delete
               </button>
             </div>
+            )
           }
         >
           <div className="grid gap-3">
@@ -243,6 +246,7 @@ export default function BuyList({
                   type="checkbox"
                   checked={selected.bought}
                   onChange={() => save('buys', { id: selected.id, bought: !selected.bought })}
+                  disabled={readOnly}
                   className="h-4 w-4 accent-rose-700"
                 />
                 Bought
@@ -253,6 +257,7 @@ export default function BuyList({
                     type="checkbox"
                     checked={selected.hasReceipt}
                     onChange={() => save('buys', { id: selected.id, hasReceipt: !selected.hasReceipt })}
+                    disabled={readOnly}
                     className="h-4 w-4 accent-rose-700"
                   />
                   Receipt kept
@@ -270,9 +275,11 @@ export default function BuyList({
                 expenses.some((e) => e.id === selected.expenseId) ? (
                   <span className="muted self-center text-sm">Logged to expenses</span>
                 ) : (
+                  !readOnly && (
                   <button type="button" className="btn btn-primary" onClick={() => log(selected)}>
                     Log as expense
                   </button>
+                  )
                 )
               )}
             </div>

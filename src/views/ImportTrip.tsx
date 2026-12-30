@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AI_PROMPT } from '../aiPrompt'
 import { CopyIcon } from '../icons'
 import { useApp } from '../store'
+import type { Data } from '../types'
 import { appendRecords, parseTripText, tripFileToRecords, type Issue, type ParsedTrip } from '../tripFile'
 import { fmtRange, money } from '../utils'
 
@@ -76,7 +77,7 @@ export default function ImportTrip({
   onDone: (tripId: string) => void
   setFooter?: (node: ReactNode) => void
 }) {
-  const { data, setData, toHome } = useApp()
+  const { data, addTrips, toHome } = useApp()
   const [text, setText] = useState('')
   const [errors, setErrors] = useState<Issue[]>([])
   const [preview, setPreview] = useState<ParsedTrip[]>()
@@ -90,7 +91,7 @@ export default function ImportTrip({
 
   function confirmImport() {
     if (!preview) return
-    let next = data
+    let next: Data = { version: 1, trips: [], travellers: [], days: [], stops: [], buys: [], expenses: [], bookings: [], packing: [] }
     let firstId = ''
     const notes: string[] = []
     for (const p of preview) {
@@ -99,7 +100,7 @@ export default function ImportTrip({
       next = appendRecords(next, r.data)
       firstId ||= r.tripId
     }
-    setData(next)
+    void addTrips(next)
     if (notes.length) alert(notes.join('\n'))
     onDone(firstId)
   }

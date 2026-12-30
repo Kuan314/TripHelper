@@ -113,6 +113,8 @@ export interface ActionItem {
   onClick: () => void
   danger?: boolean
   disabled?: boolean
+  /** Changes trip data; hidden for viewers of a shared trip. */
+  edit?: boolean
 }
 
 export function ActionMenu({
@@ -125,7 +127,9 @@ export function ActionMenu({
   items: (ActionItem | false | null | undefined)[]
 }) {
   const [open, setOpen] = useState(false)
-  const visible = items.filter((x): x is ActionItem => Boolean(x))
+  const readOnly = useApp().readOnly
+  const visible = items.filter((x): x is ActionItem => Boolean(x) && !(readOnly && (x as ActionItem).edit))
+  if (visible.length === 0) return null
   const normal = visible.filter((i) => !i.danger)
   const danger = visible.filter((i) => i.danger)
 

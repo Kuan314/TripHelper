@@ -11,15 +11,19 @@ export default function NewTripModal({
   onClose: () => void
   initialMode?: 'blank' | 'import'
 }) {
-  const { save, setTripId } = useApp()
+  const { addTrips, setTripId } = useApp()
   const [mode, setMode] = useState<'blank' | 'import'>(initialMode)
   const [importFooter, setImportFooter] = useState<ReactNode>(null)
 
   const submit = onForm((v) => {
     if (v.end < v.start) return alert('End date is before the start date.')
     const id = uid()
-    save('trips', {
+    const now = Date.now()
+    void addTrips({
+      version: 1,
+      trips: [{
       id,
+      updatedAt: now,
       name: v.name,
       start: v.start,
       end: v.end,
@@ -28,10 +32,11 @@ export default function NewTripModal({
       budget: +v.budget,
       dailyCap: Math.round(+v.budget / datesBetween(v.start, v.end).length),
       shoppingBudget: 0,
-    })
-    save(
-      'days',
-      ...datesBetween(v.start, v.end).map((date, i) => ({
+      }],
+      travellers: [{ id: uid(), tripId: id, updatedAt: now, name: 'Me' }],
+      days: datesBetween(v.start, v.end).map((date, i) => ({
+        id: uid(),
+        updatedAt: now,
         tripId: id,
         date,
         title: `Day ${i + 1}`,
@@ -39,8 +44,8 @@ export default function NewTripModal({
         weather: '',
         rainPlan: '',
       })),
-    )
-    save('travellers', { tripId: id, name: 'Me' })
+      stops: [], buys: [], expenses: [], bookings: [], packing: [],
+    })
     setTripId(id)
     onClose()
   })

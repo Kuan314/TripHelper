@@ -17,7 +17,7 @@ const LABELS: Record<string, string> = {
 }
 
 export default function Currency({ embedded = false }: { embedded?: boolean }) {
-  const { trip, save, rates, refreshRates, rateError, home } = useApp()
+  const { trip, save, rates, readOnly, refreshRates, rateError, home } = useApp()
   const list = currencyList(home, trip!.currencies)
   const [cur, setCur] = useState(trip!.currencies[0] ?? home)
   const [calc, setCalc] = useState<CalcState>({ input: '1000' })
@@ -109,7 +109,7 @@ export default function Currency({ embedded = false }: { embedded?: boolean }) {
                   )}
                 </span>
               </button>
-              {c !== home ? (
+              {c !== home && !readOnly ? (
                 <button
                   type="button"
                   aria-label={'Remove ' + c}
@@ -127,7 +127,7 @@ export default function Currency({ embedded = false }: { embedded?: boolean }) {
       </div>
       {!result.ok && <p role="alert" className="text-center text-sm font-semibold text-red-600 dark:text-red-400">{result.error}</p>}
 
-      {available.length > 0 && (
+      {available.length > 0 && !readOnly && (
         <select
           aria-label="Add currency"
           className="field"

@@ -412,3 +412,43 @@ EXAMPLE (shortened: the real file lists every day)
 MY ITINERARY
 <paste your pre-planned itinerary here>
 ````
+
+## Shared trips (Firebase)
+
+Trips are stored on the device by default. Signing in with Google (optional) adds shared trips:
+
+1. Open **More → Shared trips** and tap **Sign in with Google**. Without signing in, the app works as before and nothing is sent to Firebase.
+2. While signed in, new trips and imported trips are saved privately in your account. A trip that is only on this device can be moved with **Move to my account to share**.
+3. The owner creates an invite link and chooses **Can edit** or **View only**, then sends it (for example to 5 friends). Each link looks like `https://kuan314.github.io/TripHelper/?invite=<tripId>.<token>`.
+4. Someone opening the link signs in with Google once and taps **Join trip**. No one has to be added in the Firebase console.
+5. The owner sees the member list in **Shared trips**, can switch a member between **Can edit** and **View only**, remove members, and revoke invite links. Revoking a link stops new people from joining with it; people who already joined keep their access until removed.
+6. Changes by the owner and editors appear for everyone live. Changes made offline are saved on the device and sent when the connection returns. Viewers see the trip without add, edit or delete controls.
+7. Members can **Leave this trip**. The owner can **Delete this shared trip** for everyone (Danger zone).
+
+Notes:
+
+- Anyone who signs in can create their own private trips and invite others. All shared trips use the free Firebase Spark allowance of the `triphelper-b1fc3` project.
+- Signing out hides shared trips on that device until the next sign-in. Trips saved only on the device are not affected.
+- Each record of a trip is one Firestore document, so two people editing different items do not overwrite each other. If two people edit the same item, the last write wins.
+- Booking screenshots stay on the device that added them and are not shared.
+- Google Drive sync and backup merge work on trips saved on this device only.
+- The Firebase web config in `src/cloud/firebase.ts` is public by design. Access is controlled by `firestore.rules`.
+- The Firebase SDK is loaded only when sharing is used (after signing in, or when an invite link is opened).
+
+### Firestore data and rules
+
+```
+trips/{tripId}                     { ownerUid, createdAt, name, deleted }
+trips/{tripId}/records/{coll__id}  { coll, tripId, rec }  one document per app record
+trips/{tripId}/members/{uid}       { uid, role: owner|editor|viewer, name, email, photo, inviteToken, joinedAt }
+trips/{tripId}/invites/{token}     { role: editor|viewer, revoked, createdAt, createdBy }
+users/{uid}/trips/{tripId}         the trips a user belongs to
+```
+
+`firestore.rules` lets only members read a trip, only the owner and editors write trip records, and only the owner manage members and invites. A new member document must name an existing invite that is not revoked and gives the same role. Everything else is denied.
+
+Deploy the rules after changing them: paste `firestore.rules` into Firebase console → Firestore → Rules → Publish, or run `npx firebase deploy --only firestore:rules` after `npx firebase login`.
+
+Test the rules with the Firestore emulator (needs Java 21 or newer):
+
+    npm run test:rules

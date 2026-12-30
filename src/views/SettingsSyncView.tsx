@@ -6,6 +6,7 @@ import type { Data } from '../types'
 import { appendRecords, exportTripFile, parseTripText, tripFileToRecords } from '../tripFile'
 import { ActionMenu, PageHeader, SegmentedControl, Sheet, onForm } from '../ui'
 import { today } from '../utils'
+import SharingPanel from './SharingPanel'
 
 function download(name: string, body: string, type: string) {
   const a = document.createElement('a')
@@ -23,7 +24,9 @@ export default function Settings({
   setDark: (v: boolean) => void
 }) {
   const app = useApp()
-  const { data, setData, trip, of, save, remove, setTripId } = app
+  const readOnly = app.readOnly
+  const { tripRole, cloud } = app
+  const { data, localData, setData, trip, of, save, remove, setTripId, addTrips } = app
   const [clientId, setClientId] = useStored('th.clientId', () => '')
   const [pending, setPending] = useState<Data>()
   const [newTrips, setNewTrips] = useState<Data[]>()
@@ -33,7 +36,7 @@ export default function Settings({
   async function drive(mode: 'push' | 'pull' | 'merge') {
     setStatus('Working…')
     try {
-      const result = await driveSync(clientId.trim(), mode, data)
+      const result = await driveSync(clientId.trim(), mode, localData)
       if (mode === 'pull') setPending(result)
       else setData((d) => merge(d, result).data)
       setStatus('Done.')
@@ -60,6 +63,7 @@ export default function Settings({
                     min="0"
                     defaultValue={trip[k]}
                     onBlur={(e) => +e.target.value !== trip[k] && save('trips', { id: trip.id, [k]: +e.target.value })}
+                    disabled={readOnly}
                   />
                 </label>
               ))}
@@ -73,7 +77,7 @@ export default function Settings({
                 {of('travellers').map((p) => (
                   <div key={p.id} className="flex items-center justify-between gap-2 px-3 py-1.5">
                     <span className="truncate text-sm font-medium">{p.name}</span>
-                    <ActionMenu
+                    {!readOnly && <ActionMenu
                       label={`More actions for ${p.name}`}
                       title={p.name}
                       items={[
@@ -88,12 +92,12 @@ export default function Settings({
                           },
                         },
                       ]}
-                    />
+                    />}
                   </div>
                 ))}
               </div>
             )}
-            <form
+            {!readOnly && <form
               className="flex gap-2"
               onSubmit={(e) => {
                 const f = e.currentTarget
@@ -105,10 +109,12 @@ export default function Settings({
             >
               <input className="field" name="name" placeholder="Add traveller name" required />
               <button type="submit" className="btn shrink-0">Add</button>
-            </form>
+            </form>}
           </div>
         </section>
       )}
+
+      <SharingPanel />
 
       <section className="card grid gap-3" aria-label="Share and backup">
         <h2 className="text-base font-semibold">Share and backup</h2>
@@ -229,7 +235,7 @@ export default function Settings({
         aria-label="Danger zone"
       >
         <h2 className="text-base font-semibold text-red-700 dark:text-red-400">Danger zone</h2>
-        {trip && (
+        {trip && tripRole === 'local' && (
           <button
             type="button"
             className="btn btn-danger w-full"
@@ -238,6 +244,32 @@ export default function Settings({
             }}
           >
             Delete this trip
+          </button>
+        )}
+        {trip && tripRole === 'owner' && (
+          <button
+            type="button"
+            className="btn btn-danger w-full"
+            onClick={() => {
+              if (confirm(`Delete the shared trip “${trip.name}” for everyone?`)) {
+                cloud.api()?.deleteCloudTrip(cloud.user!, trip.id).catch(() => alert('Could not delete this trip.'))
+              }
+            }}
+          >
+            Delete this shared trip
+          </button>
+        )}
+        {trip && (tripRole === 'editor' || tripRole === 'viewer') && (
+          <button
+            type="button"
+            className="btn btn-danger w-full"
+            onClick={() => {
+              if (confirm(`Leave “${trip.name}”? You will need a new invite link to rejoin.`)) {
+                cloud.api()?.leaveTrip(cloud.user!, trip.id).catch(() => alert('Could not leave this trip.'))
+              }
+            }}
+          >
+            Leave this shared trip
           </button>
         )}
         <button
@@ -264,7 +296,7 @@ export default function Settings({
               type="button"
               className="btn btn-primary w-full"
               onClick={() => {
-                setData((d) => newTrips.reduce(appendRecords, d))
+                void addTrips(newTrips.reduce(appendRecords, { version: 1, trips: [], travellers: [], days: [], stops: [], buys: [], expenses: [], bookings: [], packing: [] }))
                 setTripId(newTrips[0].trips[0].id)
                 setNewTrips(undefined)
                 setStatus('Trip added.')

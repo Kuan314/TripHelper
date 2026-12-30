@@ -15,7 +15,7 @@ export default function VaultPacking({
   subTab: ListsSubTab
   setSubTab: (t: ListsSubTab) => void
 }) {
-  const { trip, of, save, remove } = useApp()
+  const { trip, of, save, remove, readOnly } = useApp()
   const [preview, setPreview] = useState('')
   const [copiedId, setCopiedId] = useState('')
   const [addBookingOpen, setAddBookingOpen] = useState(false)
@@ -39,7 +39,7 @@ export default function VaultPacking({
       <PageHeader
         title="Lists"
         action={
-          subTab === 'Bookings' ? (
+          readOnly ? undefined : subTab === 'Bookings' ? (
             <button type="button" className="btn btn-primary" onClick={() => setAddBookingOpen(true)}>
               <PlusIcon /> Add booking
             </button>
@@ -65,9 +65,11 @@ export default function VaultPacking({
         bookings.length === 0 ? (
           <div className="card py-6 text-center">
             <p className="muted">No bookings saved yet.</p>
-            <button type="button" className="btn btn-primary mt-3" onClick={() => setAddBookingOpen(true)}>
-              <PlusIcon /> Add first booking
-            </button>
+            {!readOnly && (
+              <button type="button" className="btn btn-primary mt-3" onClick={() => setAddBookingOpen(true)}>
+                <PlusIcon /> Add first booking
+              </button>
+            )}
           </div>
         ) : (
           <div className="card !p-0 divide-y divide-stone-200 dark:divide-stone-800">
@@ -97,10 +99,11 @@ export default function VaultPacking({
                   title={b.title}
                   items={[
                     { label: 'View details & QR', onClick: () => setPreview(b.id) },
-                    { label: 'Edit booking', onClick: () => setEditingBooking(b) },
+                    { label: 'Edit booking', edit: true, onClick: () => setEditingBooking(b) },
                     {
                       label: 'Delete booking',
                       danger: true,
+                      edit: true,
                       onClick: () => {
                         if (confirm(`Delete “${b.title}”?`)) {
                           remove('bookings', b.id)
@@ -125,7 +128,7 @@ export default function VaultPacking({
                 text={`${packedCount}/${packing.length}`}
               />
             </div>
-            <ActionMenu
+            {!readOnly && <ActionMenu
               label="Packing list actions"
               title="Packing list"
               items={[
@@ -140,15 +143,17 @@ export default function VaultPacking({
                   },
                 },
               ]}
-            />
+            />}
           </div>
 
           {categories.length === 0 ? (
             <div className="card py-6 text-center">
               <p className="muted">No packing items yet.</p>
+              {!readOnly && (
               <button type="button" className="btn btn-primary mt-3" onClick={() => setAddPackingOpen(true)}>
                 <PlusIcon /> Add first item
               </button>
+            )}
             </div>
           ) : (
             categories.map((c) => (
@@ -166,6 +171,7 @@ export default function VaultPacking({
                             type="checkbox"
                             checked={p.packed}
                             onChange={() => save('packing', { id: p.id, packed: !p.packed })}
+                            disabled={readOnly}
                             className="h-5 w-5 shrink-0 accent-rose-700"
                           />
                           <span className={`truncate text-sm ${p.packed ? 'line-through text-stone-400 dark:text-stone-500' : ''}`}>
@@ -179,6 +185,7 @@ export default function VaultPacking({
                             {
                               label: 'Delete item',
                               danger: true,
+                              edit: true,
                               onClick: () => {
                                 if (confirm(`Delete “${p.name}”?`)) remove('packing', p.id)
                               },

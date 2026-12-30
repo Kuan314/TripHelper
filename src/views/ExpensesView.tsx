@@ -12,7 +12,7 @@ export default function Expenses({
   addOpen: boolean
   setAddOpen: (v: boolean) => void
 }) {
-  const { trip, of, save, remove, toHome, fmtHome } = useApp()
+  const { trip, of, save, remove, toHome, fmtHome, readOnly } = useApp()
   const [selected, setSelected] = useState<Expense | null>(null)
   const people = of('travellers')
   const list = of('expenses').sort((a, b) => b.date.localeCompare(a.date))
@@ -81,14 +81,14 @@ export default function Expenses({
       {list.length === 0 ? (
         <div className="card py-6 text-center">
           <p className="muted">No expenses logged yet.</p>
-          <button
+          {!readOnly && <button
             type="button"
             className="btn btn-primary mt-3"
             disabled={!people.length}
             onClick={() => setAddOpen(true)}
           >
             <PlusIcon /> Add first expense
-          </button>
+          </button>}
         </div>
       ) : (
         <div className="card !p-0 divide-y divide-stone-200 dark:divide-stone-800">
@@ -112,7 +112,7 @@ export default function Expenses({
                 title={e.title}
                 items={[
                   { label: 'View details', onClick: () => setSelected(e) },
-                  { label: 'Delete expense', danger: true, onClick: () => deleteExpense(e) },
+                  { label: 'Delete expense', danger: true, edit: true, onClick: () => deleteExpense(e) },
                 ]}
               />
             </div>
@@ -125,6 +125,7 @@ export default function Expenses({
           title={selected.title}
           onClose={() => setSelected(null)}
           footer={
+            readOnly ? undefined : (
             <button
               type="button"
               className="btn btn-danger w-full"
@@ -132,6 +133,7 @@ export default function Expenses({
             >
               Delete expense
             </button>
+            )
           }
         >
           <dl className="grid gap-2.5 text-sm">

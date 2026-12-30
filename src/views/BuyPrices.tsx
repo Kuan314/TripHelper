@@ -48,7 +48,7 @@ export function SavingsBadge({ item, market }: { item: BuyItem; market: HomeMark
 }
 
 export default function BuyPrices({ item, market }: { item: BuyItem; market: HomeMarket }) {
-  const { trip, save, toHome } = useApp()
+  const { trip, save, toHome, readOnly } = useApp()
   const [editing, setEditing] = useState(false)
   const p = comparePrices(item, trip!, market, toHome)
 
@@ -58,7 +58,7 @@ export default function BuyPrices({ item, market }: { item: BuyItem; market: Hom
         <span className="text-xs font-medium text-stone-500 dark:text-stone-400">
           Price comparison{item.qty > 1 ? ' (per item)' : ''}
         </span>
-        <button
+        {!readOnly && <button
           type="button"
           className="text-xs font-semibold text-rose-700 hover:underline dark:text-rose-400"
           aria-label={'Edit comparison prices for ' + item.name}
@@ -67,7 +67,7 @@ export default function BuyPrices({ item, market }: { item: BuyItem; market: Hom
           {knownPrice(item.homePrice) || knownPrice(item.otherHomePrice) || knownPrice(item.usualPrice)
             ? 'Edit prices'
             : 'Add prices'}
-        </button>
+        </button>}
       </div>
       <dl className="grid grid-cols-2 gap-3">
         <div className="min-w-0">
@@ -225,11 +225,14 @@ export function MarketChoice({
   value,
   onChange,
   compact = false,
+  disabled = false,
 }: {
   value: HomeMarket
   onChange: (m: HomeMarket) => void
   compact?: boolean
+  disabled?: boolean
 }) {
+  if (disabled) return <span className="muted text-xs">{MARKETS[value].name}</span>
   return (
     <SegmentedControl
       label="Home market"

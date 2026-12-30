@@ -1,0 +1,153 @@
+rules_version = '2';
+
+// TripHelper shared trips.
+//
+// trips/{tripId}                     { ownerUid, createdAt, name, deleted }
+// trips/{tripId}/records/{coll__id}  one document per trip record (editors and owner write)
+// trips/{tripId}/members/{uid}       { uid, role: owner|editor|viewer, name, email, photo, inviteToken, joinedAt }
+// trips/{tripId}/invites/{token}     { role: editor|viewer, revoked, createdAt, createdBy }
+// users/{uid}/trips/{tripId}         list of trips the user belongs to
+//
+// Everything else is denied.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function tripPath(tripId) {
+      return /databases/$(database)/documents/trips/$(tripId);
+    }
+    function memberPath(tripId, uid) {
+      return /databases/$(database)/documents/trips/$(tripId)/members/$(uid);
+    }
+    function invitePath(tripId, token) {
+      return /databases/$(database)/documents/trips/$(tripId)/invites/$(token);
+    }
+
+    // existsAfter/getAfter see the result of the whole batch, so a trip, its owner membership
+    // and its records can be created together.
+    function tripAlive(tripId) {
+      return existsAfter(tripPath(tripId)) && getAfter(tripPath(tripId)).data.deleted == false;
+    }
+    function isMember(tripId) {
+      return signedIn() && existsAfter(memberPath(tripId, request.auth.uid));
+    }
+    function myRole(tripId) {
+      return getAfter(memberPath(tripId, request.auth.uid)).data.role;
+    }
+    function isOwner(tripId) {
+      return isMember(tripId) && myRole(tripId) == 'owner'
+        && getAfter(tripPath(tripId)).data.ownerUid == request.auth.uid;
+    }
+    function canEdit(tripId) {
+      return isMember(tripId) && myRole(tripId) in ['owner', 'editor'];
+    }
+
+    function validInviteRole(role) {
+      return role in ['editor', 'viewer'];
+    }
+
+    // A new member must present an existing invite that is not revoked and gives exactly this role.
+    function joinsWithInvite(tripId, member) {
+      return validInviteRole(member.role)
+        && member.inviteToken is string
+        && exists(invitePath(tripId, member.inviteToken))
+        && get(invitePath(tripId, member.inviteToken)).data.revoked == false
+        && get(invitePath(tripId, member.inviteToken)).data.role == member.role;
+    }
+
+    match /trips/{tripId} {
+      // Members can read. Someone holding an invite link may read the trip's name before joining
+      // only if they know the trip id, which is part of the link.
+      allow get: if signedIn();
+      allow list: if false;
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['ownerUid', 'createdAt', 'name', 'deleted'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.deleted == false
+        && request.resource.data.name is string
+        && request.resource.data.createdAt is number;
+
+      // Owner can rename, or delete the trip (deleted: true). Ownership never changes.
+      allow update: if isOwner(tripId)
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.name is string
+        && request.resource.data.deleted is bool
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'deleted']);
+      allow delete: if false;
+
+      match /records/{recordId} {
+        allow read: if isMember(tripId) && tripAlive(tripId);
+        allow create, update: if canEdit(tripId) && tripAlive(tripId)
+          && request.resource.data.keys().hasOnly(['coll', 'tripId', 'rec'])
+          && request.resource.data.tripId == tripId
+          && request.resource.data.coll in ['trips', 'travellers', 'days', 'stops', 'buys', 'expenses', 'bookings', 'packing']
+          && request.resource.data.rec is map;
+        allow delete: if isOwner(tripId);
+      }
+
+      match /members/{uid} {
+        // Members see who else is on the trip. A user may always read their own membership.
+        allow get: if signedIn() && (request.auth.uid == uid || (isMember(tripId) && tripAlive(tripId)));
+        allow list: if isMember(tripId) && tripAlive(tripId);
+
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['uid', 'role', 'name', 'email', 'photo', 'inviteToken', 'joinedAt'])
+          && request.resource.data.uid == uid
+          && tripAlive(tripId)
+          && (
+            // The trip creator becomes the owner.
+            (request.resource.data.role == 'owner'
+              && getAfter(tripPath(tripId)).data.ownerUid == uid
+              && request.resource.data.inviteToken == '')
+            // Anyone else joins only with a valid, unrevoked invite.
+            || joinsWithInvite(tripId, request.resource.data)
+          );
+
+        // Only the owner changes roles, only for other members, and never to or from owner.
+        allow update: if isOwner(tripId)
+          && uid != request.auth.uid
+          && resource.data.role != 'owner'
+          && validInviteRole(request.resource.data.role)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role']);
+
+        // The owner removes members; members (not the owner) may leave.
+        allow delete: if (isOwner(tripId) && uid != request.auth.uid)
+          || (signedIn() && request.auth.uid == uid && resource.data.role != 'owner');
+      }
+
+      match /invites/{token} {
+        // Anyone signed in who knows the token can check the invite (the token is the secret).
+        allow get: if signedIn();
+        allow list: if isOwner(tripId);
+
+        allow create: if isOwner(tripId) && tripAlive(tripId)
+          && token.size() >= 16 && token.size() <= 64
+          && request.resource.data.keys().hasOnly(['role', 'revoked', 'createdAt', 'createdBy'])
+          && validInviteRole(request.resource.data.role)
+          && request.resource.data.revoked == false
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt is number;
+
+        // Invites can only be revoked, never changed or un-revoked.
+        allow update: if isOwner(tripId)
+          && request.resource.data.revoked == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked']);
+        allow delete: if false;
+      }
+    }
+
+    match /users/{uid}/trips/{tripId} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

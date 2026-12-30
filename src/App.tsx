@@ -8,6 +8,7 @@ import MoneyView, { type MoneySubTab } from './views/MoneyView'
 import NewTripModal from './views/NewTripModal'
 import Overview from './views/OverviewView'
 import Settings from './views/SettingsSyncView'
+import { InviteDialog } from './views/SharingPanel'
 import VaultPacking, { type ListsSubTab } from './views/VaultPackingView'
 
 export type Tab = 'Today' | 'Plan' | 'Money' | 'Lists' | 'More'
@@ -57,6 +58,11 @@ export default function App() {
             <span className="truncate font-semibold text-stone-900 dark:text-stone-100">
               {app.trip ? app.trip.name : 'Select trip'}
             </span>
+            {app.tripRole !== 'local' && (
+              <span className="shrink-0 rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-medium text-stone-600 dark:bg-stone-800 dark:text-stone-300">
+                {app.tripRole === 'viewer' ? 'View only' : 'Shared'}
+              </span>
+            )}
             <ChevronDownIcon className="h-4 w-4 shrink-0 text-stone-500 dark:text-stone-400" />
           </button>
         </header>
@@ -156,7 +162,10 @@ export default function App() {
                   >
                     <div className="min-w-0">
                       <p className="truncate font-semibold">{t.name}</p>
-                      <p className="muted text-xs">{fmtRange(t.start, t.end)}</p>
+                      <p className="muted text-xs">
+                        {fmtRange(t.start, t.end)}
+                        {app.roleOf(t.id) !== 'local' && ` · ${app.roleOf(t.id) === 'viewer' ? 'Shared · view only' : app.roleOf(t.id) === 'owner' ? 'In your account' : 'Shared'}`}
+                      </p>
                     </div>
                     {selected && <CheckIcon className="h-5 w-5 shrink-0 text-rose-700 dark:text-rose-400" />}
                   </button>
@@ -166,6 +175,8 @@ export default function App() {
           )}
         </Sheet>
       )}
+
+      <InviteDialog />
 
       {newTripMode && (
         <NewTripModal initialMode={newTripMode} onClose={() => setNewTripMode(null)} />

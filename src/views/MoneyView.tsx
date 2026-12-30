@@ -15,7 +15,7 @@ export default function MoneyView({
   subTab: MoneySubTab
   setSubTab: (t: MoneySubTab) => void
 }) {
-  const { rates, refreshRates, rateError, home } = useApp()
+  const { rates, refreshRates, rateError, home, readOnly } = useApp()
   const [addExpenseOpen, setAddExpenseOpen] = useState(false)
   const [addBuyOpen, setAddBuyOpen] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
@@ -35,7 +35,7 @@ export default function MoneyView({
       : ''
 
   const action =
-    subTab === 'Expenses' ? (
+    readOnly && subTab !== 'Currency' ? undefined : subTab === 'Expenses' ? (
       <button type="button" className="btn btn-primary" onClick={() => setAddExpenseOpen(true)}>
         <PlusIcon /> Add expense
       </button>

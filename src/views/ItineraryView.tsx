@@ -6,7 +6,7 @@ import { ActionMenu, BookingPreview, Meter, PageHeader, Sheet, onForm } from '..
 import { fmtDate, mapsUrl } from '../utils'
 
 export default function Itinerary({ dayId, setDayId }: { dayId: string; setDayId: (id: string) => void }) {
-  const { trip, of, save, remove, fmtHome } = useApp()
+  const { trip, of, save, remove, fmtHome, readOnly } = useApp()
   const [drag, setDrag] = useState('')
   const [preview, setPreview] = useState('')
   const [editingDay, setEditingDay] = useState(false)
@@ -51,9 +51,11 @@ export default function Itinerary({ dayId, setDayId }: { dayId: string; setDayId
       <PageHeader
         title="Plan"
         action={
-          <button type="button" className="btn btn-primary" onClick={() => setAddingStop(true)}>
-            <PlusIcon /> Add stop
-          </button>
+          !readOnly && (
+            <button type="button" className="btn btn-primary" onClick={() => setAddingStop(true)}>
+              <PlusIcon /> Add stop
+            </button>
+          )
         }
       />
 
@@ -78,14 +80,14 @@ export default function Itinerary({ dayId, setDayId }: { dayId: string; setDayId
             </p>
             <h2 className="text-base font-semibold">{day.title || `Day ${dayIndex + 1}`}</h2>
           </div>
-          <button
+          {!readOnly && <button
             type="button"
             className="btn shrink-0"
             aria-label="Edit day notes"
             onClick={() => setEditingDay(true)}
           >
             <EditIcon /> Edit
-          </button>
+          </button>}
         </div>
 
         {dayNotes.length > 0 ? (
@@ -107,9 +109,11 @@ export default function Itinerary({ dayId, setDayId }: { dayId: string; setDayId
       {stops.length === 0 ? (
         <div className="card py-6 text-center">
           <p className="muted">No stops planned for Day {dayIndex + 1}.</p>
-          <button type="button" className="btn btn-primary mt-3" onClick={() => setAddingStop(true)}>
-            <PlusIcon /> Add first stop
-          </button>
+          {!readOnly && (
+            <button type="button" className="btn btn-primary mt-3" onClick={() => setAddingStop(true)}>
+              <PlusIcon /> Add first stop
+            </button>
+          )}
         </div>
       ) : (
         <div className="card !p-0">
@@ -119,7 +123,7 @@ export default function Itinerary({ dayId, setDayId }: { dayId: string; setDayId
               return (
                 <li
                   key={s.id}
-                  draggable
+                  draggable={!readOnly}
                   onDragStart={(e) => { e.dataTransfer.setData('text/plain', s.id); setDrag(s.id) }}
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={(e) => { e.preventDefault(); move(drag, i) }}
@@ -139,7 +143,7 @@ export default function Itinerary({ dayId, setDayId }: { dayId: string; setDayId
                     <div className="flex items-start justify-between gap-1">
                       <button
                         type="button"
-                        onClick={() => setEditingStop(s)}
+                        onClick={() => !readOnly && setEditingStop(s)}
                         className="min-w-0 flex-1 text-left"
                       >
                         <p className="font-semibold text-stone-900 dark:text-stone-100">{s.title}</p>
@@ -149,13 +153,14 @@ export default function Itinerary({ dayId, setDayId }: { dayId: string; setDayId
                         label={`More actions for ${s.title}`}
                         title={s.title}
                         items={[
-                          { label: 'Edit stop', onClick: () => setEditingStop(s) },
-                          { label: 'Move up', disabled: i === 0, onClick: () => move(s.id, i - 1) },
-                          { label: 'Move down', disabled: i === stops.length - 1, onClick: () => move(s.id, i + 1) },
-                          days.length > 1 && { label: 'Move to another day…', onClick: () => setMovingStop(s) },
+                          { label: 'Edit stop', edit: true, onClick: () => setEditingStop(s) },
+                          { label: 'Move up', edit: true, disabled: i === 0, onClick: () => move(s.id, i - 1) },
+                          { label: 'Move down', edit: true, disabled: i === stops.length - 1, onClick: () => move(s.id, i + 1) },
+                          days.length > 1 && { label: 'Move to another day…', edit: true, onClick: () => setMovingStop(s) },
                           {
                             label: 'Delete stop',
                             danger: true,
+                            edit: true,
                             onClick: () => {
                               if (confirm(`Delete “${s.title}”?`)) remove('stops', s.id)
                             },

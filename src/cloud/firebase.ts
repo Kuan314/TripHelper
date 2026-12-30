@@ -1,6 +1,6 @@
 // Firebase setup. This module (and the Firebase SDK) is only loaded when sharing is used:
 // when the user signs in, was signed in before, or opens an invite link.
-import { initializeApp } from 'firebase/app'
+import { initializeApp, type FirebaseApp } from 'firebase/app'
 import {
   GoogleAuthProvider, browserLocalPersistence, getAuth, getRedirectResult, onAuthStateChanged,
   setPersistence, signInWithPopup, signInWithRedirect, signOut, type Auth, type User,
@@ -11,6 +11,9 @@ import {
 import type { CloudUser } from './model'
 
 // Public web config (identifies the project; access is controlled by Firestore security rules).
+// Public reCAPTCHA Enterprise site key for Firebase App Check (Fraud Defense).
+export const RECAPTCHA_SITE_KEY = '6LfTrFQuAAAAAE-yY4t0Ma1eE7ene8C8CIBh54YT'
+
 export const firebaseConfig = {
   apiKey: 'AIzaSyA_9IwYdWWvzDwc5TmC9Lxi-dCFQvMQdi4',
   authDomain: 'triphelper-b1fc3.firebaseapp.com',
@@ -20,18 +23,19 @@ export const firebaseConfig = {
   appId: '1:164463545578:web:ee677363a6ade6f684db93',
 }
 
+let app: FirebaseApp | undefined
 let auth: Auth | undefined
 let db: Firestore | undefined
 
 export function getFirebase() {
-  if (!auth || !db) {
-    const app = initializeApp(firebaseConfig)
+  if (!app || !auth || !db) {
+    app = initializeApp(firebaseConfig)
     auth = getAuth(app)
     db = initializeFirestore(app, {
       localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
     })
   }
-  return { auth, db }
+  return { app, auth, db }
 }
 
 export const toCloudUser = (u: User): CloudUser => ({

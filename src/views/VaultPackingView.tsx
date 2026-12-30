@@ -4,7 +4,8 @@ import { useBookingImages } from '../bookingImages'
 import { useApp } from '../store'
 import type { Booking } from '../types'
 import { ActionMenu, BookingPreview, Meter, PageHeader, SegmentedControl, Sheet, onForm } from '../ui'
-import { uid } from '../utils'
+import { sortBookingsByDate } from '../tripNow'
+import { fmtDate, today, uid } from '../utils'
 
 export type ListsSubTab = 'Bookings' | 'Packing'
 
@@ -24,6 +25,7 @@ export default function VaultPacking({
   const [addPackingOpen, setAddPackingOpen] = useState(false)
 
   const bookings = of('bookings')
+  const walletBookings = sortBookingsByDate(bookings, of('days'), of('stops'), today())
   const packing = of('packing')
   const categories = [...new Set(packing.map((p) => p.category))].sort()
   const packedCount = packing.filter((p) => p.packed).length
@@ -73,47 +75,85 @@ export default function VaultPacking({
             )}
           </div>
         ) : (
-          <div className="card !p-0 divide-y divide-stone-200 dark:divide-stone-800">
-            {bookings.map((b) => (
-              <div key={b.id} className="flex items-center gap-2 px-4 py-3">
-                <button
-                  type="button"
-                  onClick={() => setPreview(b.id)}
-                  className="min-w-0 flex-1 text-left"
-                >
-                  <p className="truncate font-semibold">{b.title}</p>
-                  <p className="muted truncate font-mono text-xs">{b.code || 'No confirmation code'}</p>
-                </button>
-                {b.code && (
+          <div className="grid gap-2.5">
+            {walletBookings.map(({ booking: b, date, time, isToday }) => (
+              <div
+                key={b.id}
+                className={
+                  'card grid gap-2.5 !p-3.5 ' +
+                  (isToday
+                    ? 'border-rose-300 ring-2 ring-rose-600/20 dark:border-rose-700 dark:ring-rose-500/25'
+                    : '')
+                }
+              >
+                <div className="flex items-start justify-between gap-2">
                   <button
                     type="button"
-                    className="btn min-h-9 shrink-0 px-2.5 text-xs"
-                    aria-label={`Copy code for ${b.title}`}
-                    onClick={() => copyCode(b)}
+                    onClick={() => setPreview(b.id)}
+                    className="min-w-0 flex-1 text-left"
                   >
-                    <CopyIcon className="h-3.5 w-3.5" />
-                    {copiedId === b.id ? 'Copied' : 'Copy'}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {isToday && (
+                        <span className="rounded-full bg-rose-700 px-2 py-0.5 text-[11px] font-semibold text-white dark:bg-rose-600">
+                          Today
+                        </span>
+                      )}
+                      {date && (
+                        <span className="muted text-xs font-medium">
+                          {fmtDate(date)}{time ? ` · ${time}` : ''}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 truncate text-base font-semibold">{b.title}</p>
                   </button>
-                )}
-                <ActionMenu
-                  label={`More actions for ${b.title}`}
-                  title={b.title}
-                  items={[
-                    { label: 'View details & QR', onClick: () => setPreview(b.id) },
-                    { label: 'Edit booking', edit: true, onClick: () => setEditingBooking(b) },
-                    {
-                      label: 'Delete booking',
-                      danger: true,
-                      edit: true,
-                      onClick: () => {
-                        if (confirm(`Delete “${b.title}”?`)) {
-                          remove('bookings', b.id)
-                          void deleteBookingImage(b.id)
-                        }
+                  <ActionMenu
+                    label={`More actions for ${b.title}`}
+                    title={b.title}
+                    items={[
+                      { label: 'Open full-screen pass', onClick: () => setPreview(b.id) },
+                      { label: 'Edit booking', edit: true, onClick: () => setEditingBooking(b) },
+                      {
+                        label: 'Delete booking',
+                        danger: true,
+                        edit: true,
+                        onClick: () => {
+                          if (confirm(`Delete “${b.title}”?`)) {
+                            remove('bookings', b.id)
+                            void deleteBookingImage(b.id)
+                          }
+                        },
                       },
-                    },
-                  ]}
-                />
+                    ]}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 dark:border-stone-800 dark:bg-stone-950">
+                  <button
+                    type="button"
+                    onClick={() => setPreview(b.id)}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <p className="break-all font-mono text-lg font-bold tracking-wider text-stone-900 dark:text-stone-100">
+                      {b.code || 'No code'}
+                    </p>
+                    <p className="muted text-xs">
+                      {b.hasImage ? 'Tap for full-screen screenshot & code' : 'Tap for full-screen code'}
+                    </p>
+                  </button>
+                  {b.code && (
+                    <button
+                      type="button"
+                      className="btn min-h-9 shrink-0 px-2.5 text-xs"
+                      aria-label={`Copy code for ${b.title}`}
+                      onClick={() => copyCode(b)}
+                    >
+                      <CopyIcon className="h-3.5 w-3.5" />
+                      {copiedId === b.id ? 'Copied' : 'Copy'}
+                    </button>
+                  )}
+                </div>
+
+                {b.note && <p className="muted line-clamp-2 text-xs">{b.note}</p>}
               </div>
             ))}
           </div>

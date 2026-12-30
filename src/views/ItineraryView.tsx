@@ -1,9 +1,11 @@
 import { useState } from 'react'
-import { EditIcon, MapPinIcon, PlusIcon, TicketIcon } from '../icons'
+import { EditIcon, MapPinIcon, PlusIcon, SparklesIcon, TicketIcon } from '../icons'
+import { isForecastable, needsRainHint, useTripWeather, weatherLabel } from '../weather'
+import AskAiSheet from './AskAiSheet'
 import { useApp } from '../store'
 import type { Day, Stop } from '../types'
 import { ActionMenu, BookingPreview, Meter, PageHeader, Sheet, onForm } from '../ui'
-import { fmtDate, mapsUrl } from '../utils'
+import { fmtDate, mapsUrl, today } from '../utils'
 
 export default function Itinerary({ dayId, setDayId }: { dayId: string; setDayId: (id: string) => void }) {
   const { trip, of, save, remove, fmtHome, readOnly } = useApp()
@@ -13,8 +15,13 @@ export default function Itinerary({ dayId, setDayId }: { dayId: string; setDayId
   const [addingStop, setAddingStop] = useState(false)
   const [editingStop, setEditingStop] = useState<Stop | null>(null)
   const [movingStop, setMovingStop] = useState<Stop | null>(null)
+  const [askAiOpen, setAskAiOpen] = useState(false)
+  const [aiStatus, setAiStatus] = useState('')
+  const [rainHighlight, setRainHighlight] = useState(false)
 
   const days = of('days').sort((a, b) => a.date.localeCompare(b.date))
+  const allStops = of('stops')
+  const weatherByDate = useTripWeather(trip, days, allStops)
   const dayIndex = Math.max(0, days.findIndex((d) => d.id === dayId))
   const day = days[dayIndex]
   if (!day) {
@@ -51,13 +58,25 @@ export default function Itinerary({ dayId, setDayId }: { dayId: string; setDayId
       <PageHeader
         title="Plan"
         action={
-          !readOnly && (
-            <button type="button" className="btn btn-primary" onClick={() => setAddingStop(true)}>
-              <PlusIcon /> Add stop
+          <div className="flex items-center gap-1.5">
+            <button type="button" className="btn" onClick={() => { setAiStatus(''); setAskAiOpen(true) }}>
+              <SparklesIcon className="h-4 w-4 text-rose-700 dark:text-rose-400" />
+              Ask AI
             </button>
-          )
+            {!readOnly && (
+              <button type="button" className="btn btn-primary" onClick={() => setAddingStop(true)}>
+                <PlusIcon /> Stop
+              </button>
+            )}
+          </div>
         }
       />
+      {aiStatus && (
+        <div role="status" className="card flex items-center justify-between gap-2 !py-2.5 text-sm font-medium">
+          <span>{aiStatus}</span>
+          <button type="button" className="muted text-xs underline" onClick={() => setAiStatus('')}>Dismiss</button>
+        </div>
+      )}
 
       <div className="no-scrollbar flex gap-2 overflow-x-auto pb-0.5">
         {days.map((d, i) => (
@@ -90,18 +109,55 @@ export default function Itinerary({ dayId, setDayId }: { dayId: string; setDayId
           </button>}
         </div>
 
-        {dayNotes.length > 0 ? (
-          <dl className="grid gap-1.5 text-sm">
-            {dayNotes.map((n) => (
-              <div key={n.label} className="grid gap-0.5">
-                <dt className="text-xs font-medium text-stone-500 dark:text-stone-400">{n.label}</dt>
-                <dd className="text-stone-800 dark:text-stone-200">{n.value}</dd>
-              </div>
-            ))}
-          </dl>
-        ) : (
-          <p className="muted text-xs">No transit, weather, or rain notes yet.</p>
-        )}
+        {(() => {
+          const fc = !day.weather.trim() ? weatherByDate[day.date] : undefined
+          const outOfRange = !day.weather.trim() && !fc && day.date > today() && !isForecastable(day.date, today())
+          return (
+            <>
+              {fc && (
+                <div className="grid gap-1.5">
+                  <p className="text-sm font-medium text-stone-800 dark:text-stone-200">
+                    <span aria-hidden="true" className="mr-1.5">{weatherLabel(fc.code).icon}</span>
+                    {weatherLabel(fc.code).label} · {fc.minTemp}°–{fc.maxTemp}°C · {fc.precipProb}% rain
+                    {fc.place ? <span className="muted text-xs"> ({fc.place})</span> : null}
+                  </p>
+                  {needsRainHint(fc.precipProb) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (day.rainPlan.trim()) {
+                          setRainHighlight(true)
+                          setTimeout(() => setRainHighlight(false), 2000)
+                        } else if (!readOnly) {
+                          setEditingDay(true)
+                        }
+                      }}
+                      className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-left text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+                    >
+                      High rain chance ({fc.precipProb}%) — {day.rainPlan.trim() ? 'see rain backup below' : readOnly ? 'no rain backup noted' : 'tap to add a rain backup'}
+                    </button>
+                  )}
+                </div>
+              )}
+              {outOfRange && <p className="muted text-xs">Weather forecast not yet available (more than 16 days away).</p>}
+              {dayNotes.length > 0 ? (
+                <dl className="grid gap-1.5 text-sm">
+                  {dayNotes.map((n) => (
+                    <div
+                      key={n.label}
+                      className={`grid gap-0.5 ${n.label === 'Rain backup' && rainHighlight ? 'rounded-lg bg-amber-100/80 p-1.5 dark:bg-amber-950/60' : ''}`}
+                    >
+                      <dt className="text-xs font-medium text-stone-500 dark:text-stone-400">{n.label}</dt>
+                      <dd className="text-stone-800 dark:text-stone-200">{n.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : !fc && !outOfRange ? (
+                <p className="muted text-xs">No transit, weather, or rain notes yet.</p>
+              ) : null}
+            </>
+          )
+        })()}
 
         <Meter label="Spent today" value={spent} max={trip!.dailyCap} text={`${fmtHome(spent)} / ${fmtHome(trip!.dailyCap)}`} />
       </div>
@@ -272,6 +328,7 @@ export default function Itinerary({ dayId, setDayId }: { dayId: string; setDayId
       )}
 
       {preview && <BookingPreview id={preview} onClose={() => setPreview('')} />}
+      {askAiOpen && <AskAiSheet onClose={() => setAskAiOpen(false)} onApplied={(s) => setAiStatus(s)} />}
     </div>
   )
 }

@@ -117,3 +117,20 @@ export const CheckIcon = ({ className = 'h-4 w-4', ...p }: IconProps) => (
     <path d="M20 6 9 17l-5-5" />
   </svg>
 )
+
+export function SparklesIcon({ className = 'h-4 w-4', ...p }: IconProps) {
+  return (
+    <svg {...base} className={className} {...p}>
+      <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
+      <path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z" />
+    </svg>
+  )
+}
+
+export function NavigationIcon({ className = 'h-4 w-4', ...p }: IconProps) {
+  return (
+    <svg {...base} className={className} {...p}>
+      <polygon points="3 11 22 2 13 21 11 13 3 11" />
+    </svg>
+  )
+}

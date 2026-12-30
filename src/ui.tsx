@@ -205,26 +205,140 @@ export function BookingPreview({ id, onClose }: { id: string; onClose: () => voi
   const b = useApp().of('bookings').find((x) => x.id === id)
   const { url, state, shared } = useBookingImageUrl(id, b?.tripId, !!b?.hasImage)
   const [copied, setCopied] = useState(false)
+  const [zoom, setZoom] = useState(1)
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    addEventListener('keydown', key)
+    return () => removeEventListener('keydown', key)
+  }, [onClose])
+
+  // Try to keep the screen awake while showing a pass / confirmation code; fail silently if unsupported.
+  useEffect(() => {
+    type WakeLockSentinelLike = { release: () => Promise<void> }
+    const wl = (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<WakeLockSentinelLike> } }).wakeLock
+    if (!wl) return
+    let sentinel: WakeLockSentinelLike | null = null
+    let gone = false
+    const acquire = () => {
+      wl.request('screen')
+        .then((s) => {
+          if (gone) void s.release().catch(() => undefined)
+          else sentinel = s
+        })
+        .catch(() => undefined)
+    }
+    const onVis = () => {
+      if (document.visibilityState === 'visible') acquire()
+    }
+    acquire()
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      gone = true
+      document.removeEventListener('visibilitychange', onVis)
+      void sentinel?.release().catch(() => undefined)
+    }
+  }, [])
+
   if (!b) return null
-  return (
-    <Sheet title={b.title} onClose={onClose}>
-      <button
-        type="button"
-        className="btn w-full font-mono text-base"
-        onClick={() => {
-          void navigator.clipboard.writeText(b.code)
-          setCopied(true)
-          setTimeout(() => setCopied(false), 1500)
-        }}
-      >
-        {b.code || 'No code'} · {copied ? 'Copied!' : 'Copy'}
-      </button>
-      {b.note && <p className="muted mt-3">{b.note}</p>}
-      {url ? (
-        <img src={url} alt={`${b.title} screenshot`} className="mt-3 w-full rounded-xl bg-white" />
-      ) : (
-        <p className="muted mt-3">{b.hasImage ? (state === 'loading' ? 'Loading screenshot…' : shared ? 'The screenshot is not available yet.' : 'The screenshot is on the device that added it.') : 'No screenshot saved.'}</p>
-      )}
-    </Sheet>
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={b.title}
+      className="fixed inset-0 z-50 flex flex-col bg-white text-black"
+    >
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-stone-200 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <h2 className="truncate text-lg font-bold text-black">{b.title}</h2>
+        <button
+          type="button"
+          className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl text-stone-700 hover:bg-stone-100"
+          aria-label="Close"
+          onClick={onClose}
+        >
+          <CloseIcon />
+        </button>
+      </div>
+
+      <div className="flex-1 overflow-auto px-4 py-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <div className="mx-auto grid max-w-lg gap-4">
+          <button
+            type="button"
+            className="flex w-full flex-col items-center gap-1 rounded-2xl border-2 border-stone-900 bg-white px-4 py-3 text-center active:scale-[0.99]"
+            onClick={() => {
+              if (!b.code) return
+              void navigator.clipboard.writeText(b.code)
+              setCopied(true)
+              setTimeout(() => setCopied(false), 1500)
+            }}
+          >
+            <span className="text-xs font-semibold uppercase tracking-wide text-stone-600">
+              Confirmation code · {copied ? 'Copied!' : 'Tap to copy'}
+            </span>
+            <span className="break-all font-mono text-2xl font-bold tracking-wider text-black">
+              {b.code || 'No code'}
+            </span>
+          </button>
+
+          {b.note && <p className="text-sm text-stone-700">{b.note}</p>}
+
+          {url ? (
+            <div className="grid gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-stone-600">Pinch or tap to zoom</span>
+                <div className="flex gap-1">
+                  <button
+                    type="button"
+                    className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-semibold text-black"
+                    onClick={() => setZoom((z) => Math.max(1, +(z - 0.5).toFixed(1)))}
+                    disabled={zoom <= 1}
+                  >
+                    −
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-semibold text-black"
+                    onClick={() => setZoom((z) => (z === 1 ? 2 : 1))}
+                  >
+                    {Math.round(zoom * 100)}%
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-lg border border-stone-300 px-2.5 py-1 text-xs font-semibold text-black"
+                    onClick={() => setZoom((z) => Math.min(3, +(z + 0.5).toFixed(1)))}
+                    disabled={zoom >= 3}
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+              <div
+                className="overflow-auto rounded-2xl border border-stone-200 bg-white"
+                style={{ touchAction: 'pinch-zoom pan-x pan-y' }}
+              >
+                <img
+                  src={url}
+                  alt={`${b.title} screenshot`}
+                  onClick={() => setZoom((z) => (z === 1 ? 2 : 1))}
+                  style={{ width: `${zoom * 100}%`, maxWidth: 'none' }}
+                  className="block rounded-xl bg-white"
+                />
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-stone-600">
+              {b.hasImage
+                ? (state === 'loading'
+                  ? 'Loading screenshot…'
+                  : shared
+                    ? 'The screenshot is not available yet.'
+                    : 'The screenshot is on the device that added it.')
+                : 'No screenshot saved.'}
+            </p>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body,
   )
 }

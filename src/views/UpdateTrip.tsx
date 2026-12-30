@@ -4,7 +4,7 @@ import { useApp } from '../store'
 import { exportTripFile, parseTripText, type Issue } from '../tripFile'
 import type { TripFile } from '../tripFileSchema'
 import { planTripUpdate, restoreWrites, tripRecords, type UpdatePlan } from '../tripUpdate'
-import type { Coll, Base } from '../types'
+import type { Coll, Base, Data } from '../types'
 import { Sheet } from '../ui'
 
 async function copyText(text: string) {
@@ -21,15 +21,25 @@ async function copyText(text: string) {
   }
 }
 
-interface Snapshot { at: number; tripName: string; records: { coll: Coll; rec: Base }[] }
+export interface Snapshot { at: number; tripName: string; records: { coll: Coll; rec: Base }[] }
 const snapKey = (tripId: string) => `th.prevTrip.${tripId}`
 
-function readSnapshot(tripId: string): Snapshot | undefined {
+export function readSnapshot(tripId: string): Snapshot | undefined {
   try {
     const s = JSON.parse(localStorage.getItem(snapKey(tripId)) ?? '') as Snapshot
     if (s && Array.isArray(s.records)) return s
   } catch { /* none */ }
   return undefined
+}
+
+export function saveSnapshot(tripId: string, tripName: string, data: Data): Snapshot {
+  const snap: Snapshot = { at: Date.now(), tripName, records: tripRecords(data, tripId) }
+  try { localStorage.setItem(snapKey(tripId), JSON.stringify(snap)) } catch { /* storage full: no undo */ }
+  return snap
+}
+
+export function clearSnapshot(tripId: string) {
+  try { localStorage.removeItem(snapKey(tripId)) } catch { /* ignore */ }
 }
 
 const KIND_STYLE = {
@@ -40,6 +50,63 @@ const KIND_STYLE = {
 } as const
 const KIND_MARK = { added: '+', changed: '~', removed: '−', kept: '•' } as const
 const KIND_WORD = { added: 'added', changed: 'changed', removed: 'removed', kept: 'not in result, kept' } as const
+
+export function ReviewUpdateBody({
+  plan,
+  warnings,
+  removeMissing,
+  setRemoveMissing,
+  removeExpenses,
+  setRemoveExpenses,
+}: {
+  plan: UpdatePlan
+  warnings: Issue[]
+  removeMissing: boolean
+  setRemoveMissing: (v: boolean) => void
+  removeExpenses: boolean
+  setRemoveExpenses: (v: boolean) => void
+}) {
+  return (
+    <div className="grid gap-3">
+      <p className="text-sm">
+        <span className={KIND_STYLE.added}>{plan.counts.added} added</span> ·{' '}
+        <span className={KIND_STYLE.changed}>{plan.counts.changed} changed</span> ·{' '}
+        <span className={KIND_STYLE.removed}>{plan.counts.removed} removed</span>
+        {plan.counts.kept > 0 && <> · <span className="muted">{plan.counts.kept} kept</span></>}
+      </p>
+      {warnings.length > 0 && (
+        <ul className="grid gap-1 text-xs text-amber-700 dark:text-amber-400">
+          {warnings.map((w, i) => <li key={i}>{w.path ? `${w.path}: ` : ''}{w.message}</li>)}
+        </ul>
+      )}
+      <div className="grid gap-2 rounded-xl border border-stone-200 p-3 dark:border-stone-800">
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-rose-700" checked={removeMissing} onChange={() => setRemoveMissing(!removeMissing)} />
+          <span>Remove items not in the AI result<span className="muted block text-xs">Days, stops, bookings, buy list, packing and travellers.</span></span>
+        </label>
+        <label className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-rose-700" checked={removeExpenses} onChange={() => setRemoveExpenses(!removeExpenses)} />
+          <span>Also remove expenses not in the AI result<span className="muted block text-xs">Off by default, so logged expenses are kept.</span></span>
+        </label>
+      </div>
+      {plan.areas.filter((a) => a.changes.length > 0).map((a) => (
+        <div key={a.area} className="grid gap-1">
+          <p className="text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">{a.label}</p>
+          <ul className="grid gap-0.5 text-sm">
+            {a.changes.map((c, i) => (
+              <li key={i} className={`flex gap-2 ${KIND_STYLE[c.kind]}`}>
+                <span aria-hidden="true" className="w-3 shrink-0 text-center font-mono">{KIND_MARK[c.kind]}</span>
+                <span className="min-w-0 break-words"><span className="sr-only">{KIND_WORD[c.kind]}: </span>{c.text}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {plan.areas.every((a) => a.changes.length === 0) && <p className="muted text-sm">The AI result matches this trip. Nothing to change.</p>}
+      <p className="muted text-xs">A copy of the trip is saved on this device before applying, so you can use “Restore previous version”.</p>
+    </div>
+  )
+}
 
 export default function UpdateTrip() {
   const app = useApp()
@@ -88,8 +155,7 @@ export default function UpdateTrip() {
 
   function apply() {
     if (!plan) return
-    const snap: Snapshot = { at: Date.now(), tripName: trip!.name, records: tripRecords(data, tripId) }
-    try { localStorage.setItem(snapKey(tripId), JSON.stringify(snap)) } catch { /* storage full: no undo */ }
+    const snap = saveSnapshot(tripId, trip!.name, data)
     app.writeRecords(tripId, plan.writes)
     setSnapshot(snap)
     setOpen(false)
@@ -103,7 +169,7 @@ export default function UpdateTrip() {
     if (!snap) return
     if (!confirm(`Restore “${snap.tripName}” to how it was before the last AI update (${new Date(snap.at).toLocaleString()})?`)) return
     app.writeRecords(tripId, restoreWrites(data, tripId, snap.records))
-    try { localStorage.removeItem(snapKey(tripId)) } catch { /* ignore */ }
+    clearSnapshot(tripId)
     setSnapshot(undefined)
     setStatus('Previous version restored.')
   }
@@ -118,7 +184,7 @@ export default function UpdateTrip() {
     <div className="grid gap-2 border-t border-stone-200 pt-3 dark:border-stone-800">
       <button type="button" className="btn w-full justify-between" onClick={() => { setOpen(true); setCopied('') }}>
         <span>Update this trip from AI</span>
-        <span className="muted text-xs">same trip</span>
+        <span className="muted text-xs">copy / paste</span>
       </button>
       {saved && (
         <button type="button" className="btn w-full justify-between" onClick={restore}>
@@ -189,44 +255,14 @@ export default function UpdateTrip() {
               )}
             </div>
           ) : plan && (
-            <div className="grid gap-3">
-              <p className="text-sm">
-                <span className={KIND_STYLE.added}>{plan.counts.added} added</span> ·{' '}
-                <span className={KIND_STYLE.changed}>{plan.counts.changed} changed</span> ·{' '}
-                <span className={KIND_STYLE.removed}>{plan.counts.removed} removed</span>
-                {plan.counts.kept > 0 && <> · <span className="muted">{plan.counts.kept} kept</span></>}
-              </p>
-              {warnings.length > 0 && (
-                <ul className="grid gap-1 text-xs text-amber-700 dark:text-amber-400">
-                  {warnings.map((w, i) => <li key={i}>{w.path ? `${w.path}: ` : ''}{w.message}</li>)}
-                </ul>
-              )}
-              <div className="grid gap-2 rounded-xl border border-stone-200 p-3 dark:border-stone-800">
-                <label className="flex items-start gap-2 text-sm">
-                  <input type="checkbox" className="mt-0.5 h-4 w-4 accent-rose-700" checked={removeMissing} onChange={() => setRemoveMissing(!removeMissing)} />
-                  <span>Remove items not in the AI result<span className="muted block text-xs">Days, stops, bookings, buy list, packing and travellers.</span></span>
-                </label>
-                <label className="flex items-start gap-2 text-sm">
-                  <input type="checkbox" className="mt-0.5 h-4 w-4 accent-rose-700" checked={removeExpenses} onChange={() => setRemoveExpenses(!removeExpenses)} />
-                  <span>Also remove expenses not in the AI result<span className="muted block text-xs">Off by default, so logged expenses are kept.</span></span>
-                </label>
-              </div>
-              {plan.areas.filter((a) => a.changes.length > 0).map((a) => (
-                <div key={a.area} className="grid gap-1">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">{a.label}</p>
-                  <ul className="grid gap-0.5 text-sm">
-                    {a.changes.map((c, i) => (
-                      <li key={i} className={`flex gap-2 ${KIND_STYLE[c.kind]}`}>
-                        <span aria-hidden="true" className="w-3 shrink-0 text-center font-mono">{KIND_MARK[c.kind]}</span>
-                        <span className="min-w-0 break-words"><span className="sr-only">{KIND_WORD[c.kind]}: </span>{c.text}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-              {plan.areas.every((a) => a.changes.length === 0) && <p className="muted text-sm">The AI result matches this trip. Nothing to change.</p>}
-              <p className="muted text-xs">A copy of the trip is saved on this device before applying, so you can use “Restore previous version”.</p>
-            </div>
+            <ReviewUpdateBody
+              plan={plan}
+              warnings={warnings}
+              removeMissing={removeMissing}
+              setRemoveMissing={setRemoveMissing}
+              removeExpenses={removeExpenses}
+              setRemoveExpenses={setRemoveExpenses}
+            />
           )}
         </Sheet>
       )}

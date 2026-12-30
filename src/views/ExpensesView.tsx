@@ -3,7 +3,8 @@ import { PlusIcon } from '../icons'
 import { useApp } from '../store'
 import type { Expense } from '../types'
 import { ActionMenu, Meter, Sheet, onForm } from '../ui'
-import { datesBetween, fmtDate, money, settle, today } from '../utils'
+import { settleMinimum } from '../settleUp'
+import { datesBetween, fmtDate, money, today } from '../utils'
 
 export default function Expenses({
   addOpen,
@@ -24,7 +25,7 @@ export default function Expenses({
     balances[e.paidBy] = (balances[e.paidBy] ?? 0) + e.homeAmount
     for (const [id, v] of Object.entries(e.shares)) balances[id] = (balances[id] ?? 0) - v
   }
-  const transfers = settle(balances)
+  const transfers = settleMinimum(balances)
   const tripDates = datesBetween(trip!.start, trip!.end)
 
   function deleteExpense(e: Expense) {

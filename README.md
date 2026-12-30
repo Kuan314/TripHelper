@@ -11,8 +11,8 @@ Offline-first trip planner PWA (React, Vite, TypeScript, Tailwind). Ships with a
 
 ## Features
 
-Overview, daily itinerary, buy list with Tax-Free estimate, currency converter with offline-cached rates,
-expenses and splits, booking vault, packing list, JSON import, AI trip updates, and optional shared trips.
+What's-next Today view, daily itinerary with automatic Open-Meteo weather, buy list with Tax-Free estimate, currency converter with offline-cached rates,
+quick-add expenses and minimum-transfer Settle up, full-screen Bookings wallet, packing list, JSON import, in-app Ask AI and copy-paste AI trip updates, and optional shared trips.
 
 ## Notes
 
@@ -465,3 +465,36 @@ Test the rules with the Firestore emulator (needs Java 21 or newer):
 6. Before applying, the trip is saved on this device. **Restore previous version** puts it back.
 
 This works for shared trips too: the changes are written record by record and sync live to other members. Viewers cannot use it. The saved previous version is kept only on the device that applied the update.
+
+## On-trip convenience features
+
+### Ask AI inside the app
+
+Tap **Ask AI** on **Today** or **Plan** to use the built-in AI assistant (powered by Firebase AI Logic with `GoogleAIBackend` and `gemini-2.5-flash` on the free Spark tier, protected by Firebase App Check with reCAPTCHA Enterprise).
+
+- Requires signing in with Google. Both AI Logic and App Check are lazy-loaded only when used, so local-only users pay zero cost.
+- **Change trip:** describe changes (e.g. “flight moved to 9am”) or paste a booking confirmation email. The AI returns the updated trip JSON, which goes through the exact same **Review update** preview, removal checkboxes, and **Restore previous version** undo flow as copy-paste updates. Viewers cannot apply changes.
+- **Ask a question:** ask lightweight questions like “what's tomorrow's plan?” or “where's my hotel booking code?” answered directly from your trip data with no edits.
+- **Limits:** free Gemini Developer API usage has daily and per-minute rate limits; if hit, the app shows “Free AI limit reached, try again later.” The copy-paste flow in **More → Share and backup** always remains available as a fallback.
+
+### “What's next” Today screen
+
+- Shows the next upcoming stop with a live countdown, a one-tap **Directions** button (Google Maps directions URL, iOS-friendly), the linked booking's readable code and quick tap target for its full-screen pass, today's weather, and the rest of today's stops.
+- Handles before-trip, during-trip, between-days, and after-trip states.
+
+### Quick-add expenses & Settle up
+
+- A floating **+** button on **Today** and **Money** opens a minimal sheet with the amount auto-focused, currency defaulting to the last used or local trip currency, payer defaulting to the last used traveller, optional note, and equal split across everyone (saves in ~2 taps).
+- **Money → Settle up** shows who owes whom in the home currency using the minimum number of transfers, alongside each traveller's paid, share, and net totals.
+
+### Bookings wallet
+
+- **Lists → Bookings** displays bookings as wallet cards sorted chronologically by linked stop date, with today's bookings highlighted and confirmation codes shown large and readable.
+- Tapping a booking opens a full-screen, high-contrast white view of the confirmation code and screenshot with pinch-zoom and tap-to-zoom, and uses the Screen Wake Lock API (where supported) to keep the screen awake at counters and gates.
+
+### Automatic weather
+
+- Uses the free [Open-Meteo](https://open-meteo.com/) geocoding and forecast APIs (no API key) to show daily min/max temperature, condition, and precipitation probability for each day's location on **Today** and **Plan**.
+- Cached locally and refreshed at most every 3 hours; falls back to cached forecasts offline.
+- Forecasts cover 16 days ahead; days further out show “Forecast not yet available.”
+- When rain probability is 60% or higher, a rain hint links to that day's rain backup plan. Manual weather notes on a day still override automatic weather.

@@ -2,8 +2,7 @@
 // when the user signs in, was signed in before, or opens an invite link.
 import { initializeApp, type FirebaseApp } from 'firebase/app'
 import {
-  GoogleAuthProvider, browserLocalPersistence, getAuth, getRedirectResult, onAuthStateChanged,
-  setPersistence, signInWithPopup, signInWithRedirect, signOut, type Auth, type User,
+  GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signOut, type Auth, type User,
 } from 'firebase/auth'
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, type Firestore,
@@ -47,36 +46,22 @@ export const toCloudUser = (u: User): CloudUser => ({
 
 export function watchAuth(cb: (u: CloudUser | null) => void): () => void {
   const { auth } = getFirebase()
-  // Finish a pending redirect sign-in (used when popups are blocked, e.g. iOS home-screen apps).
-  getRedirectResult(auth).catch(() => undefined)
   return onAuthStateChanged(auth, (u) => cb(u ? toCloudUser(u) : null))
 }
 
-const REDIRECT_CODES = new Set([
-  'auth/popup-blocked',
-  'auth/operation-not-supported-in-this-environment',
-  'auth/web-storage-unsupported',
-  'auth/cancelled-popup-request',
-])
-
-const isStandalone = () =>
-  matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
-
-const isIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-
+// Popup only. Redirect sign-in silently fails here: the app is on github.io but authDomain is
+// firebaseapp.com, and browsers that block third-party storage lose the result.
+// Nothing may be awaited before signInWithPopup, or Safari blocks the popup.
 export async function signInGoogle(): Promise<void> {
   const { auth } = getFirebase()
-  await setPersistence(auth, browserLocalPersistence)
   const provider = new GoogleAuthProvider()
   provider.setCustomParameters({ prompt: 'select_account' })
-  // Popups are unreliable in iOS home-screen web apps, so go straight to redirect there.
-  if (isStandalone() && isIOS()) return signInWithRedirect(auth, provider)
   try {
     await signInWithPopup(auth, provider)
   } catch (e) {
     const code = (e as { code?: string }).code ?? ''
-    if (REDIRECT_CODES.has(code)) return signInWithRedirect(auth, provider)
-    if (code === 'auth/popup-closed-by-user' || code === 'auth/user-cancelled') return
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/user-cancelled' || code === 'auth/cancelled-popup-request') return
+    if (code === 'auth/popup-blocked') throw new Error('The sign-in popup was blocked. Allow popups, or open this page in Safari or Chrome, then tap Sign in again.')
     throw e
   }
 }
